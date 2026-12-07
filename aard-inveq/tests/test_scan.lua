@@ -5,7 +5,8 @@ local wearable = require("inveq.wearable")
 local mock = require("mock")
 
 local PROMPT = mock.PROMPT
-local REAL = { "head", "torso", "body", "waist", "arms", "legs", "feet", "neck1", "second" }
+local REAL = { "head", "torso", "body", "waist", "arms", "legs", "feet", "neck1", "second",
+  "lear", "lwrist", "lfinger", "medal1" }
 
 local function withPrompt(text)
   if not string.find(text, "%] > %s*$") then text = text .. "\n" .. PROMPT end
@@ -69,6 +70,8 @@ T.test("full scan from fixtures", function(c)
   c.eq(r.compares.head.worn.score, 25)
   c.eq(r.compares.waist.status, "none")
   c.eq(r.compares.neck1.candidates[1].wornInSlot, "neck2")
+  c.eq(r.compares.lear.candidates[1].wornInSlot, "rear")
+  c.eq(r.compares.medal1.status, "none")
   c.eq(r.compares.light.status, "none", "synthesized block")
   c.eq(r.compares.light.worn.id, 3984169368)
   c.eq(r.compares.second, nil, "nothing worn there, so not compared")

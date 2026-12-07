@@ -21,6 +21,10 @@ Real captures from one character, copied from the Mudlet console. Treat them as 
 | compare_legs_wearable.txt | `compare legs wearable` | |
 | compare_feet_wearable.txt | `compare feet wearable` | |
 | compare_second_wearable.txt | `compare second wearable` | Empty slot. One line only, see below. |
+| compare_lear_wearable.txt | `compare lear wearable` | Recorded with `inveq record`. `Rear` row = worn in the other ear. |
+| compare_lwrist_wearable.txt | `compare lwrist wearable` | Recorded. `Rwrist` row. |
+| compare_lfinger_wearable.txt | `compare lfinger wearable` | Recorded. `Rfinger` row. |
+| compare_medal1_wearable.txt | `compare medal1 wearable` | Recorded. Only one medal worn: "No matching items found." |
 
 ## Quirks the parsers must handle
 
@@ -34,4 +38,4 @@ Real captures from one character, copied from the Mudlet console. Treat them as 
 
 ## Adding captures
 
-In Mudlet, `inveq record <command>` saves the raw reply to `<profile>/aard-inveq-data/recordings/<timestamp>_<slug>.txt`. Copy the file here under a descriptive name and add a row to the table above. Still missing: a compare with a paired-slot label other than neck (`compare lear wearable`, `compare lwrist wearable`, `compare lfinger wearable`, `compare medal1 wearable`).
+In Mudlet, `inveq record <command>` saves the raw reply to `<profile>/aard-inveq-data/recordings/<timestamp>_<slug>.txt`. Copy the file here under a descriptive name and add a row to the table above. Still missing: the paired-slot label for medals (wear two medals, then `compare medal1 wearable`) and for weapons (`compare wielded wearable` while dual wielding).

@@ -96,7 +96,7 @@ See 'compare <item> details' for detailed stats on a single item.
 - Fixed widths: wear location 15, level 3, name 30, object id 10, score 7, separated by one space. The parser reads the first column's width from the dash line.
 - Names are cut off at 30 characters. The header's quoted name has apostrophes, so the parser ignores it.
 - `** This Item **` marks the worn item. Rows after it are candidates.
-- A slot name in the first column (`Neck1`, `Neck2`) means the candidate is already worn in the paired slot. **Unknown:** the text used for other paired slots (ears, wrists, fingers, medals). The parser lowercases whatever is there. Capture one with `inveq record compare lear wearable` (and `lwrist`, `lfinger`, `medal1`).
+- A slot keyword in the first column, capitalized, means the candidate is already worn in that paired slot: `Neck1`/`Neck2`, `Rear` (from `compare lear`), `Rwrist`, `Rfinger`. The parser lowercases it, which gives the slot keyword (`rear`). **Unknown:** the label for medals (only one medal was worn when `compare medal1 wearable` was captured; presumably `Medal2` and so on) and for `wielded`/`second`.
 - With `wearable`, the game hides items you can't wear yet (level 29 rows vanish from the neck list). The anti-good headpiece is still listed.
 - The list is sorted by score, highest first.
 

@@ -1,0 +1,12 @@
+Comparing worn 'Neophyte's Glass Echocharm' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 Neophyte's Glass Echocharm     3984167947      15
+--------------- --- ------------------------------ ---------- -------
+Rear              1 Neophyte's Glass Echocharm     3984167939      15
+                 17 a Minoan warrior earstud       3998886117      10
+
+[ 2 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+

@@ -110,3 +110,27 @@ T.test("end-marker helpers", function(c)
   c.eq(compare.isEnd("See 'compare <item> details' for detailed stats on a single item."), false)
   c.eq(compare.isStart("Comparing worn 'Squire's Vambraces' to worn/inventory items:"), true)
 end)
+
+T.test("paired slots: Rear, Rwrist, Rfinger rows are wornInSlot", function(c)
+  local cases = {
+    { "compare_lear_wearable.txt", 3984167947, "rear", 3984167939 },
+    { "compare_lwrist_wearable.txt", 3887166066, "rwrist", 3941932651 },
+    { "compare_lfinger_wearable.txt", 3984169146, "rfinger", 3984169145 },
+  }
+  for _, k in ipairs(cases) do
+    local r = load(k[1])
+    c.eq(r.status, "ok", k[1])
+    c.eq(r.listed, 2, k[1])
+    c.eq(r.worn.id, k[2], k[1])
+    c.eq(r.candidates[1].wornInSlot, k[3], k[1])
+    c.eq(r.candidates[1].id, k[4], k[1])
+    c.eq(r.candidates[2].wornInSlot, nil, k[1])
+  end
+end)
+
+T.test("medal1 with one medal worn: status none", function(c)
+  local r = load("compare_medal1_wearable.txt")
+  c.eq(r.status, "none")
+  c.eq(r.worn.id, 3941219913)
+  c.eq(r.worn.score, 120)
+end)
