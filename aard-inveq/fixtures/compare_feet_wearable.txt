@@ -1,0 +1,13 @@
+Comparing worn 'Aylorian Academy training boots' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 Aylorian Academy training boot 3887166067      10
+--------------- --- ------------------------------ ---------- -------
+                 19 a pair of Minoan warrior boots 3998886118       0
+                 13 steel-toed boots               4000215135       0
+                 10 steel-toed boots               4000556612       0
+
+[ 3 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+

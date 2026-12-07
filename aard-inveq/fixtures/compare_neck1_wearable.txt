@@ -1,0 +1,21 @@
+Comparing worn 'Aylorian Academy training cloak' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 Aylorian Academy training cloa 3887177832      20
+--------------- --- ------------------------------ ---------- -------
+Neck2            24 (Polished) The Amulet of Rolac 3999840769      25
+                  1 Neophyte's Dawnscript Pendant  3984167914      10
+                 26 a stethoscope                  3996331592       5
+                 24 ====[a red dog collar]====     3997562721       0
+                 21 The Amulet of Rolack           3999816981       0
+                 21 The Amulet of Rolack           3999824193       0
+                 26 The Amulet of Rolack           3999832649       0
+                 23 The Amulet of Rolack           3999836308       0
+                 23 The Amulet of Rolack           4000126965       0
+                 19 a torn and dirty cape          3999565495       0
+
+[ 10 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >

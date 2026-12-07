@@ -1,0 +1,78 @@
+local T = require("testlib")
+local wearable = require("inveq.wearable")
+local itemdata = require("inveq.itemdata")
+
+local w = wearable.parse(T.fixture("wearable.txt"))
+local eq = itemdata.parseEqdata(T.fixture("eqdata.txt"), w)
+local inv = itemdata.parseInvdata(T.fixture("invdata.txt"), w)
+
+T.test("eqdata: 25 lines, quiver at wearloc 33 ignored", function(c)
+  c.eq(#eq.items, 24, "mapped items")
+  c.eq(#eq.unmapped, 1, "unmapped items")
+  c.eq(eq.unmapped[1].id, 3941926969)
+  c.eq(eq.unmapped[1].wearloc, 33)
+end)
+
+T.test("eqdata: color codes stripped from names", function(c)
+  c.eq(eq.bySlot.light.name, "A Heavenly Flame")
+  c.eq(eq.bySlot.light.rawName, "@WA @wH@We@wa@Wv@we@Wn@wl@Wy @wF@Wl@wa@Wm@we")
+  c.eq(eq.bySlot.lear.name, "Neophyte's Glass Echocharm")
+  c.eq(eq.bySlot.neck2.name, "(Polished) The Amulet of Rolack")
+  c.eq(eq.bySlot.lfinger.name, "A Squire's Ring")
+  c.eq(eq.bySlot.hold.name, "(!(Light Relief)!)")
+end)
+
+T.test("eqdata: fields and slot mapping", function(c)
+  local torso = eq.bySlot.torso
+  c.eq(torso.id, 3941777200)
+  c.eq(torso.flags, "H")
+  c.eq(torso.level, 1)
+  c.eq(torso.type, 7)
+  c.eq(torso.unique, 1)
+  c.eq(torso.wearloc, 12)
+  c.eq(torso.timer, nil, "timer -1 -> nil")
+  c.eq(eq.bySlot.wielded.id, 3997394854)
+  c.eq(eq.bySlot.wielded.level, 20)
+  c.eq(eq.bySlot.second, nil, "nothing in second")
+end)
+
+T.test("eqdata: name containing a comma (synthetic line)", function(c)
+  local item = itemdata.parseLine("1234567890,GH,@Wa sword, of @Rdoom@w, really,10,5,0,24,-1")
+  c.eq(item.id, 1234567890)
+  c.eq(item.flags, "GH")
+  c.eq(item.name, "a sword, of doom, really")
+  c.eq(item.level, 10)
+  c.eq(item.type, 5)
+  c.eq(item.wearloc, 24)
+  local r = itemdata.parseEqdata("{eqdata}\n1234567890,,x, y,10,5,0,24,-1\n{/eqdata}\n", w)
+  c.eq(r.bySlot.wielded.name, "x, y")
+end)
+
+T.test("eqdata: empty flags field and malformed lines", function(c)
+  c.eq(eq.bySlot.neck1.flags, "")
+  c.eq(itemdata.parseLine("garbage"), nil)
+  c.eq(itemdata.parseLine("1,2,3"), nil)
+end)
+
+T.test("invdata: all 76 carried items, none worn", function(c)
+  c.eq(#inv.items, 76)
+  c.eq(#inv.unmapped, 0)
+  for _, it in ipairs(inv.items) do
+    c.eq(it.wearloc, -1, "wearloc of " .. it.id)
+    c.eq(it.slot, nil, "slot of " .. it.id)
+  end
+end)
+
+T.test("invdata: keys with timers", function(c)
+  local byId = {}
+  for _, it in ipairs(inv.items) do byId[it.id] = it end
+  local key = byId[4000542719]
+  c.eq(key.name, "a small golden key")
+  c.eq(key.type, 13)
+  c.eq(key.timer, 1207811)
+  c.eq(byId[4000542722].timer, 1207787)
+  c.eq(byId[3997640074].timer, 1035552)
+  c.eq(byId[4000199195].timer, nil)
+  c.eq(byId[4000469876].name, "Kobalos gauntlets")
+  c.eq(byId[3996271343].name, "x|| A MAGIC SCHOOL BUS ||x")
+end)

@@ -1,0 +1,40 @@
+-- inveq.wearable: parse the output of the `wearable` command. Lua 5.1.
+--
+-- Row format:
+--   "  5        neck1  [ Worn around neck    ]:             neck"
+--   num, slot keyword, [ description ]:, wear flag
+local util = require("inveq.util")
+
+local M = {}
+
+-- Returns a table:
+--   slots  : keyword -> { num = 5, keyword = "neck1", description = "Worn around neck", wearflag = "neck" }
+--   byNum  : num -> keyword
+--   byFlag : wearflag -> { keyword, ... } in slot-number order
+--   order  : { keyword, ... } in slot-number order
+function M.parse(input)
+  local lines = util.toLines(input)
+  local result = { slots = {}, byNum = {}, byFlag = {}, order = {} }
+  for i = 1, #lines do
+    local num, keyword, desc, flag = string.match(lines[i],
+      "^%s*(%d+)%s+(%S+)%s+%[%s*(.-)%s*%]:%s*(%S+)%s*$")
+    if num then
+      num = tonumber(num)
+      local slot = { num = num, keyword = keyword, description = desc, wearflag = flag }
+      result.slots[keyword] = slot
+      result.byNum[num] = keyword
+      result.order[#result.order + 1] = keyword
+    end
+  end
+  table.sort(result.order, function(a, b)
+    return result.slots[a].num < result.slots[b].num
+  end)
+  for _, keyword in ipairs(result.order) do
+    local flag = result.slots[keyword].wearflag
+    result.byFlag[flag] = result.byFlag[flag] or {}
+    table.insert(result.byFlag[flag], keyword)
+  end
+  return result
+end
+
+return M

@@ -1,0 +1,13 @@
+Comparing worn 'Squire's Vambraces' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 A Squire's Vambraces           3984168715      15
+--------------- --- ------------------------------ ---------- -------
+                  7 Sparkproof Sleeves             4000215136       0
+                 10 Sparkproof Sleeves             4000556613       0
+
+[ 2 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > 

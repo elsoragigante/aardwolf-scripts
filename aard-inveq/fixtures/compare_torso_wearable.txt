@@ -1,0 +1,18 @@
+Comparing worn 'Tangleweed breastplate' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 a tangleweed breastplate       3941777200      70
+--------------- --- ------------------------------ ---------- -------
+                 22 an ethereal magick robe        4000257234      30
+                 20 a smelly tunic                 3999565496      10
+                 23 Kobalos plate                  4000469872       0
+                  7 Gnomish Engineering Vest       4000215139       0
+                  4 Gnomish Engineering Vest       4000556616       0
+                 23 a ragged black suit >-|o       4000542721       0
+                 23 a ragged black suit >-|o       4000542724       0
+
+[ 7 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > 

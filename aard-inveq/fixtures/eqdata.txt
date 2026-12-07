@@ -1,0 +1,27 @@
+{eqdata}
+3984169368,GH,@WA @wH@We@wa@Wv@we@Wn@wl@Wy @wF@Wl@wa@Wm@we,1,1,1,0,-1
+3886611139,GH,a small face mask,1,7,0,1,-1
+3984167104,NIH,@x48Neophyte's @x226Insight Crystals@w,1,7,1,2,-1
+3984167947,NIH,@x48Neophyte's @x226Glass Echocharm@w,1,7,1,3,-1
+3984167939,NIH,@x48Neophyte's @x226Glass Echocharm@w,1,7,1,4,-1
+3887177832,,@YAylorian @CAcademy @Wtraining cloak@w,1,7,0,5,-1
+3999840769,,@G(@WPolished@G)@w The Amulet of Rolack,24,6,1,6,-1
+3984168743,GH,@WA @wS@Wq@wu@Wi@wr@We's @wB@Wa@wc@Wk@wp@Wl@wa@Wt@we,1,7,1,7,-1
+3941219913,KGH,@RA@rcademy @GG@graduation @CM@cedal@w,1,7,0,8,-1
+3941777200,H,@Ga tangleweed breastplate@w,1,7,1,12,-1
+3941932836,NIH,@x48Neophyte's @x226Glyph-woven Shirt@w,1,7,1,13,-1
+3887153425,GH,a @GViper Skin Belt@w,1,7,0,14,-1
+3984168715,GH,@WA @wS@Wq@wu@Wi@wr@We@w'@Ws @wV@Wa@wm@Wb@wr@Wa@wc@We@ws,1,7,1,15,-1
+3887166066,,@YAylorian @CAcademy @Wwristband@w,1,7,0,16,-1
+3941932651,NIH,@x48Neophyte's @x226Dawn-etched Bands@w,1,7,1,17,-1
+3887193972,,@YAylorian @CAcademy @Wtraining gloves@w,1,7,0,18,-1
+3984169146,GH,@WA@w S@Wq@wu@Wi@wr@We@w'@Ws@w R@Wi@wn@Wg@w,1,7,1,19,-1
+3984169145,GH,@WA@w S@Wq@wu@Wi@wr@We@w'@Ws@w R@Wi@wn@Wg@w,1,7,1,20,-1
+3984167759,NIH,@x48Neophyte's @x226Starstride Greaves@w,1,7,1,21,-1
+3887166067,,@YAylorian @CAcademy @Wtraining boots@w,1,7,0,22,-1
+3885544001,,an @RA@wylorian @YS@whield,1,7,0,23,-1
+3997394854,,@WS@we@Wa@wr@Wi@wn@Wg @wB@Wl@wa@Wz@we,20,5,1,24,-1
+3941926969,GH,a flaming quiver of basic arrows,5,5,0,33,-1
+3941411086,,@R(@w!@R(@rLight Relief@R)@w!@R)@w,1,8,0,26,-1
+3984169607,GH,@WA@wu@Wr@wa @Wo@wf @Wt@wh@We @wN@Wa@wm@We@wl@We@ws@Ws @wO@Wn@we@w,1,7,1,27,-1
+{/eqdata}

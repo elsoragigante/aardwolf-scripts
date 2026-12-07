@@ -1,0 +1,78 @@
+{invdata}
+4000254212,GH,demon bracer,18,7,0,-1,-1
+3998886115,,a Taureathean Battle Mace,20,5,0,-1,-1
+3998886116,,a Minoan warrior cloak,19,7,0,-1,-1
+3998886117,G,a Minoan warrior earstud,17,6,0,-1,-1
+3998886118,,a pair of Minoan warrior boots,19,7,0,-1,-1
+3999565495,,a torn and dirty cape,19,7,0,-1,-1
+3999565496,,a smelly tunic,20,7,0,-1,-1
+4000257234,G,an ethereal magick robe,22,7,0,-1,-1
+4000257235,G,an ethereal headpiece,24,7,0,-1,-1
+4000257236,G,an ethereal blade,24,5,0,-1,-1
+4000257237,,an obsidian combat wand,22,3,0,-1,-1
+3984167914,NIH,@x48Neophyte's @x226Dawnscript Pendant@w,1,7,1,-1,-1
+3999816981,,The Amulet of Rolack,21,6,0,-1,-1
+3999824193,,The Amulet of Rolack,21,6,0,-1,-1
+3999832649,,The Amulet of Rolack,26,6,0,-1,-1
+3999836308,,The Amulet of Rolack,23,6,0,-1,-1
+4000126965,,The Amulet of Rolack,23,6,0,-1,-1
+3999923799,,a torn robe,27,7,0,-1,-1
+3999061654,,a torn robe,23,7,0,-1,-1
+4000685299,,a torn robe,21,7,0,-1,-1
+4000685295,,a torn robe,27,7,0,-1,-1
+4000685294,,a torn robe,26,7,0,-1,-1
+4000685296,,a torn robe,26,7,0,-1,-1
+4000542719,,a small golden key,1,13,0,-1,1207811
+4000542720,,@R[@r[@Wa make-shift shield@r]@R]@w,20,7,0,-1,-1
+4000542721,,a @yra@ggg@yed@w black suit @Y>-|o@w,23,7,0,-1,-1
+4000542722,,a small golden key,1,13,0,-1,1207787
+4000542723,,@R[@r[@Wa make-shift shield@r]@R]@w,24,7,0,-1,-1
+4000542724,,a @yra@ggg@yed@w black suit @Y>-|o@w,23,7,0,-1,-1
+3998872575,,a stout black rod,19,4,0,-1,-1
+4000469872,,@x40K@x128o@x40b@x128a@x40lo@x128s@w plate,23,7,0,-1,-1
+4000469873,,a @x40K@x128o@x40b@x128a@x40lo@x128s@w axe,13,5,0,-1,-1
+4000469874,,a Kobalos helm,20,7,0,-1,-1
+4000469875,,a @x40K@x128o@x40b@x128a@x40lo@x128s@w ring,17,6,0,-1,-1
+4000469876,,@x040K@x128o@x040b@x128a@x040lo@x128s@w gauntlets@w,22,7,0,-1,-1
+4000215135,,steel-toed boots,13,7,0,-1,-1
+4000215136,,@wSparkproof Sleeves,7,7,0,-1,-1
+4000215137,,@wMetalworking Chaps,8,7,0,-1,-1
+4000215138,,a welding mask,21,7,0,-1,-1
+4000215139,,Gnomish Engineering Vest,7,7,0,-1,-1
+4000215140,,a small screwdriver,10,5,0,-1,-1
+4000556612,,steel-toed boots,10,7,0,-1,-1
+4000556613,,@wSparkproof Sleeves,10,7,0,-1,-1
+4000556614,,@wMetalworking Chaps,8,7,0,-1,-1
+4000556615,,a welding mask,18,7,0,-1,-1
+4000556616,,Gnomish Engineering Vest,4,7,0,-1,-1
+4000556617,,a small screwdriver,12,5,0,-1,-1
+4000199194,,a constable's nightstick,21,5,0,-1,-1
+4000199195,,a constable badge,17,7,0,-1,-1
+3997562721,G,@r====@W[@Ra red dog collar@W]@r====@w,24,7,0,-1,-1
+3996327263,G,a stethoscope,29,7,0,-1,-1
+3996331592,G,a stethoscope,26,7,0,-1,-1
+3997579756,G,a stethoscope,29,7,0,-1,-1
+3997755035,,@RE@wg@Ro @wC@Rr@wu@Rs@wh@Re@wr@w,22,5,0,-1,-1
+3997654329,,@Co@BO @CTears @Bof @CKirin @BO@Co@w,28,7,0,-1,-1
+3997755034,,@rHanging @bCloud of @rDoom and @bDespair@w,19,6,0,-1,-1
+3997792303,,@rHanging @bCloud of @rDoom and @bDespair@w,20,6,0,-1,-1
+3997575644,,@rHanging @bCloud of @rDoom and @bDespair@w,22,6,0,-1,-1
+3997654328,,@rHanging @bCloud of @rDoom and @bDespair@w,21,6,0,-1,-1
+3997761180,,@rHanging @bCloud of @rDoom and @bDespair@w,20,6,0,-1,-1
+3997640074,,a large shovel,1,13,0,-1,1035552
+3984171219,,a @Rfiery@w ranger bow,10,5,0,-1,-1
+3997374231,NK,@WDaily Blessing @CCampaign Reset Token@w,1,6,1,-1,-1
+3997374230,NK,@WDaily Blessing @YReset Token@w,1,6,1,-1,-1
+3996271343,NGH,@x226x|| @x048A MAGIC SCHOOL BUS @x226||x@w,1,20,1,-1,-1
+3984231587,GH,@C(@w!@C(@GGriffon's Blood@C)@w!@C)@w,1,8,0,-1,-1
+3889210617,,@YAylorian @CAcademy @Wcanoe@w,1,15,0,-1,-1
+3935674519,,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3935694769,,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3887193971,GH,@RVladia's @WShopping Bag@w,1,11,0,-1,-1
+3887173023,,@YAylorian @CAcademy @Wpacked lunch@w,1,14,0,-1,-1
+3887164454,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164453,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164451,H,@CAcademy Refresh Potion@w,1,8,0,-1,-1
+3887164450,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+3887164449,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+{/invdata}
