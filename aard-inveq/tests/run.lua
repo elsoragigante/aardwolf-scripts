@@ -4,7 +4,7 @@
 
 local here = string.match(arg and arg[0] or "", "^(.*)[/\\]") or "."
 local root = here .. "/.."
-package.path = root .. "/src/?.lua;" .. here .. "/?.lua;" .. package.path
+package.path = root .. "/src/?.lua;" .. here .. "/?.lua;" .. root .. "/tools/?.lua;" .. package.path
 
 local T = require("testlib")
 T.root = root
@@ -16,6 +16,10 @@ local files = {
   "test_compare",
   "test_invdetails",
   "test_slots",
+  "test_capture",
+  "test_scan",
+  "test_recorder",
+  "test_glue",
 }
 for _, name in ipairs(files) do
   T.file(name)

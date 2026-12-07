@@ -31,3 +31,7 @@ Real captures from one character, copied from the Mudlet console. Treat them as 
 - **The header name is unreliable.** `Comparing worn '...'` contains apostrophes (Neophyte's, Squire's). Use the `** This Item **` row instead.
 - **No name with a comma exists in these captures.** Add a synthetic eqdata line to the tests for that case.
 - **Color codes** in eqdata/invdata names: `@x48` and `@x226` are xterm codes, `@W`, `@w`, `@Y` and the like are single letters.
+
+## Adding captures
+
+In Mudlet, `inveq record <command>` saves the raw reply to `<profile>/aard-inveq-data/recordings/<timestamp>_<slug>.txt`. Copy the file here under a descriptive name and add a row to the table above. Still missing: a compare with a paired-slot label other than neck (`compare lear wearable`, `compare lwrist wearable`, `compare lfinger wearable`, `compare medal1 wearable`).

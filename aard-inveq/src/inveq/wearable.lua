@@ -7,6 +7,15 @@ local util = require("inveq.util")
 
 local M = {}
 
+local ROW = "^%s*(%d+)%s+(%S+)%s+%[%s*(.-)%s*%]:%s*(%S+)%s*$"
+
+-- One table row -> num, keyword, description, wearflag (or nil).
+function M.parseRow(line)
+  local num, keyword, desc, flag = string.match(line, ROW)
+  if not num then return nil end
+  return tonumber(num), keyword, desc, flag
+end
+
 -- Returns a table:
 --   slots  : keyword -> { num = 5, keyword = "neck1", description = "Worn around neck", wearflag = "neck" }
 --   byNum  : num -> keyword
@@ -16,10 +25,8 @@ function M.parse(input)
   local lines = util.toLines(input)
   local result = { slots = {}, byNum = {}, byFlag = {}, order = {} }
   for i = 1, #lines do
-    local num, keyword, desc, flag = string.match(lines[i],
-      "^%s*(%d+)%s+(%S+)%s+%[%s*(.-)%s*%]:%s*(%S+)%s*$")
+    local num, keyword, desc, flag = M.parseRow(lines[i])
     if num then
-      num = tonumber(num)
       local slot = { num = num, keyword = keyword, description = desc, wearflag = flag }
       result.slots[keyword] = slot
       result.byNum[num] = keyword

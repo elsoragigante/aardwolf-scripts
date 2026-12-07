@@ -44,13 +44,40 @@ Num Keyword       Description                     Wear Flag
 Fields: `objectid,flags,name,level,type,unique,wearloc,timer`.
 
 - Names may contain commas. Take the first 2 and last 5 fields by position; whatever lies between them is the name. No real name with a comma was captured, so the tests use a synthetic line.
-- `flags` is a string of letters (`H`, `GH`, `NIH`, `KGH`, `NK`, `NGH`), or empty. **Unknown:** what each letter means.
-- `type` is a number. Seen: 1 (a light item), 3 (wand), 4 (staff/rod), 5 (weapon), 6 (treasure), 7 (armor), 8 (potion), 11 (container), 13 (key, shovel), 14 (food/drink), 15 (boat), 20 (a "magic school bus"). These pairings come from the item names only. **Unknown:** the official type table.
-- `unique` is 0 or 1.
+- `flags` is a string of letters (`H`, `GH`, `NIH`, `KGH`, `NK`, `NGH`), or empty. From the game's `help invdata`:
+
+  | Letter | Meaning |
+  |---|---|
+  | `N` | Nolocate |
+  | `I` | Invis |
+  | `K` | Kept |
+  | `G` | Glowing |
+  | `M` | Magical |
+  | `C` | Cursed (nodrop/noremove) |
+  | `H` | Humming |
+  | `E` | Envenomed (temporary) |
+  | `T` | Tempered (temporary) |
+  | `W` | Weakened (temporary) |
+- `type` is a number. The table from `help invdata`:
+
+  | # | Type | # | Type | # | Type |
+  |---|---|---|---|---|---|
+  | 1 | Light | 10 | Trash | 19 | Pill |
+  | 2 | Scroll | 11 | Container | 20 | Portal |
+  | 3 | Wand | 12 | Drink Container | 21 | Beacon |
+  | 4 | Stave | 13 | Key | 22 | Gift Card |
+  | 5 | Weapon | 14 | Food | 23 | Unused |
+  | 6 | Treasure | 15 | Boat | 24 | Raw Material |
+  | 7 | Armor | 16 | Mob Corpse | 25 | Campfire |
+  | 8 | Potion | 17 | Player Corpse | 26 | Forge |
+  | 9 | Furniture | 18 | Fountain | 27 | Runestone |
+- `unique` is 1 (unique) or 0.
 - `wearloc` is the slot number from `wearable`, or -1 when not worn. Worn items can use numbers outside the wearable table (33, a quiver). Those are ignored for slot mapping.
-- `timer` is -1 for none, otherwise a number (keys: 1207811, 1035552). **Unknown:** its unit.
+- `timer` is seconds until the item disintegrates, or -1 for none (keys: 1207811 s, about 14 days).
 
 ## `compare <slot> [wearable]`
+
+The `compare_sweep` capture noted in Session 1 was 8 commands, `compare <slot> wearable` for head, torso, body, waist, arms, legs, feet and second. They are split into the `compare_*_wearable.txt` fixtures.
 
 ```
 Comparing worn 'Neophyte's Glyph-woven Shirt' to worn/inventory items:
@@ -69,7 +96,7 @@ See 'compare <item> details' for detailed stats on a single item.
 - Fixed widths: wear location 15, level 3, name 30, object id 10, score 7, separated by one space. The parser reads the first column's width from the dash line.
 - Names are cut off at 30 characters. The header's quoted name has apostrophes, so the parser ignores it.
 - `** This Item **` marks the worn item. Rows after it are candidates.
-- A slot name in the first column (`Neck1`, `Neck2`) means the candidate is already worn in the paired slot. **Unknown:** the text used for other paired slots (ears, wrists, fingers, medals, wielded/second). The parser lowercases whatever is there.
+- A slot name in the first column (`Neck1`, `Neck2`) means the candidate is already worn in the paired slot. **Unknown:** the text used for other paired slots (ears, wrists, fingers, medals). The parser lowercases whatever is there. Capture one with `inveq record compare lear wearable` (and `lwrist`, `lfinger`, `medal1`).
 - With `wearable`, the game hides items you can't wear yet (level 29 rows vanish from the neck list). The anti-good headpiece is still listed.
 - The list is sorted by score, highest first.
 
