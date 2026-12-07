@@ -93,6 +93,7 @@ T.test("inveq scan: summary printed, captured lines hidden, prompts kept", funct
   c.eq(deletedPrompts, 0)
   c.eq(deletedData, 1)
   c.eq(fm.env.inveq.lastScan.status, "ok")
+  c.eq(fm.lostEcho, nil, "no output echoed onto a deleted line")
 end)
 
 T.test("debug on: nothing is deleted", function(c)

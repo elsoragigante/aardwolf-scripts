@@ -13,7 +13,7 @@ One script folder `aard-inveq` holding one script `inveq`. The script creates it
 | `tempRegexTrigger("^", code)` | catch-all line trigger | Docs: returns an id; the docs' own example uses `"^"` to match every line |
 | `killTrigger(id)` | teardown | Docs: true, or false if gone |
 | `line` | current line in the trigger | Docs |
-| `deleteLine()` | hide captured lines | Docs: "purely visual - triggers will still fire on the line" |
+| `deleteLine()` | hide captured lines | Docs: "purely visual - triggers will still fire on the line". Also: text `echo()`ed while a line is processed is appended to that line and is lost if the line is deleted (seen in the first real test: the scan summary vanished). Output from triggers and timers is therefore printed from a `tempTimer(0, ...)` |
 | `tempAlias(regex, code)`, `killAlias(id)`, `matches[2]` | `inveq ...` alias | Docs |
 | `tempTimer(seconds, fn[, repeating])`, `killTimer(id)` | delays, timeouts, recorder tick | Docs: fractional seconds allowed, `repeating` since 4.0 |
 | `send(cmd, false)` | game commands, not echoed | Docs: skips alias matching |
@@ -41,4 +41,4 @@ One script folder `aard-inveq` holding one script `inveq`. The script creates it
 4. That a function (not a string) is accepted as `tempTimer`'s code argument in your Mudlet version.
 5. `lfs.mkdir` in Mudlet's Lua (standard LuaFileSystem; not shown on the wiki).
 6. That the hand-written XML (`ScriptPackage` → `ScriptGroup` → `Script` with `name`, `packageName`, `script`, `eventHandlerList`) imports cleanly. Its layout follows `XMLexport.cpp`, from a summary of that file rather than a verbatim read.
-7. That `deleteLine()` from a temp trigger hides the line in every Mudlet version you use, and that `echo` from an alias starts on a new line.
+7. That `tempTimer(0, fn)` runs after the current line is finished (it prints the scan summary).

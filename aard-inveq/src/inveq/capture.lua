@@ -51,7 +51,7 @@ function M.new(opts)
   m.defaultTimeout = opts.timeout or M.DEFAULT_TIMEOUT
   m.nextId = 0
   m.req = nil       -- the pending request
-  m.trailer = false -- swallow one "See 'compare <item> details'" line
+  m.tail = nil -- after a block: "blank" or "footer" (see feed)
   return m
 end
 
@@ -73,10 +73,10 @@ function Machine:isPending()
   return self.req ~= nil
 end
 
--- True when feed() wants to see lines: a request is pending, or a compare
--- block just ended and its "See 'compare ..." footer may follow.
+-- True when feed() wants to see lines: a request is pending, or a block just
+-- ended and blank lines (or a compare's "See 'compare ..." footer) may follow.
 function Machine:wantsLines()
-  return self.req ~= nil or self.trailer
+  return self.req ~= nil or self.tail ~= nil
 end
 
 -- Start a request. Returns its id, or nil, "busy" / "unknown kind".
@@ -145,7 +145,7 @@ function Machine:tick(now)
 end
 
 function Machine:cancel()
-  self.trailer = false
+  self.tail = nil
   return self:finish("cancelled")
 end
 
@@ -236,15 +236,25 @@ function Machine:feed(line)
   local body = self:body(line)
   local hasPrompt = self:hasPrompt(line)
 
-  if self.trailer then
-    self.trailer = false
-    if string.find(body, "^See 'compare") then
-      return true, not hasPrompt
+  -- Just after a block: hide blank lines, and a compare's footer, up to the
+  -- next line with text or a prompt.
+  if self.tail then
+    if hasPrompt or not isBlank(body) then
+      local footer = self.tail == "footer" and string.find(body, "^See 'compare")
+      if not footer then self.tail = nil end
+      if footer then return true, not hasPrompt end
+    else
+      return true, true
     end
   end
 
   local req = self.req
   if not req then return false, false end
+
+  -- Blank lines before the block starts (the reply's leading newline).
+  if not req.started and isBlank(body) and not hasPrompt then
+    return true, true
+  end
 
   local step = STEP[req.kind](req, body)
   if step == "skip" then return false, false end
@@ -254,7 +264,7 @@ function Machine:feed(line)
   end
   req.lines[#req.lines + 1] = body
   if step == "end" then
-    if req.kind == "compare" and req.listedEnd then self.trailer = true end
+    self.tail = (req.kind == "compare" and req.listedEnd) and "footer" or "blank"
     self:finish("ok")
   end
   return true, not hasPrompt

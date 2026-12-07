@@ -154,3 +154,30 @@ T.test("timeout(id) ignores a stale id", function(c)
   c.eq(m:timeout(first), nil)
   c.eq(m:isPending(), true)
 end)
+
+T.test("blank lines just before and after a block are hidden; prompts never", function(c)
+  local stream = {
+    PROMPT,                          -- the previous prompt, ended by the reply's newline
+    "",                              -- the reply's leading blank line
+    "Comparing worn 'a Viper Skin Belt' to worn/inventory items:",
+    "",
+    "Wear Location   Lvl Item Description               Object Id    Score",
+    "--------------- --- ------------------------------ ---------- -------",
+    "** This Item **   1 a Viper Skin Belt              3887153425      50",
+    "--------------- --- ------------------------------ ---------- -------",
+    "No matching items found.",
+    "",
+    "",
+    PROMPT,
+    "",
+    "You hear a bird.",               -- later gameplay: left alone
+  }
+  local r, log, m = runBlock("compare", stream)
+  c.eq(r.parsed.status, "none")
+  local shown = {}
+  for _, e in ipairs(log) do
+    if not e.hide then shown[#shown + 1] = e.line end
+  end
+  c.eq(shown, { PROMPT, PROMPT, "", "You hear a bird." })
+  c.eq(m:wantsLines(), false)
+end)

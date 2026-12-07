@@ -91,7 +91,15 @@ function M.new(opts)
   env.getEpoch = function() return fm.now end
   env.getMudletHomeDir = function() return opts.home or "." end
   env.lfs = { mkdir = function(path) os.execute('mkdir -p "' .. path .. '"') return true end }
-  env.echo = function(text) fm.echoed[#fm.echoed + 1] = text end
+  -- Like Mudlet, echo() appends to the line being processed; if a trigger
+  -- then deletes that line, the echoed text is gone with it.
+  env.echo = function(text)
+    if fm.lineEcho then
+      fm.lineEcho[#fm.lineEcho + 1] = text
+    else
+      fm.echoed[#fm.echoed + 1] = text
+    end
+  end
   env.deleteLine = function()
     fm.deleted = fm.deleted + 1
     fm.currentDeleted = true
@@ -111,12 +119,22 @@ function M.new(opts)
   function fm:line(text)
     env.line = text
     self.currentDeleted = false
+    self.lineEcho = {}
     local ids = {}
     for id in pairs(self.triggers) do ids[#ids + 1] = id end
     table.sort(ids)
     for _, id in ipairs(ids) do
       local t = self.triggers[id]
       if t and t.regex == "^" then t.fn() end
+    end
+    local echoes = self.lineEcho
+    self.lineEcho = nil
+    for _, e in ipairs(echoes) do
+      if self.currentDeleted then
+        self.lostEcho = (self.lostEcho or 0) + 1
+      else
+        self.echoed[#self.echoed + 1] = e
+      end
     end
     self.screen[#self.screen + 1] = { line = text, deleted = self.currentDeleted }
   end

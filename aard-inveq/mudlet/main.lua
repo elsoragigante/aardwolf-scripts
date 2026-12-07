@@ -47,6 +47,8 @@ inveq = {
   triggerIds = {},
   aliasIds = {},
   recordTimer = nil,
+  outputTimer = nil,
+  outbox = {},
   handler = nil,
 }
 
@@ -55,8 +57,26 @@ local function clock()
   return os.time()
 end
 
+-- Print now. Only from the alias: inside a trigger, echo() appends to the
+-- line being processed, and if that line is then deleted the text goes too.
 local function say(text)
   echo("[inveq] " .. tostring(text) .. "\n")
+end
+
+-- Print once the current line is finished (from triggers and timers). Lines
+-- queued in one go come out together, after a newline, since the game's
+-- prompt usually has none.
+local function sayLater(text)
+  local self = inveq
+  self.outbox[#self.outbox + 1] = "[inveq] " .. tostring(text)
+  if self.outputTimer then return end
+  self.outputTimer = tempTimer(0, function()
+    if inveq ~= self then return end
+    self.outputTimer = nil
+    local lines = self.outbox
+    self.outbox = {}
+    echo("\n" .. table.concat(lines, "\n") .. "\n")
+  end)
 end
 
 inveq.scanner = scan.new{
@@ -101,7 +121,7 @@ function inveq.finishRecording()
   inveq.recording = nil
   stopRecordTimer()
   if #rec.lines == 0 then
-    say("record: no output captured (" .. rec.status .. ")")
+    sayLater("record: no output captured (" .. rec.status .. ")")
     return
   end
   local base = getMudletHomeDir() .. "/aard-inveq-data"
@@ -113,12 +133,12 @@ function inveq.finishRecording()
     .. recorder.fileName(os.date("%Y%m%d-%H%M%S"), rec.command)
   local f, err = io.open(path, "w")
   if not f then
-    say("record: could not write " .. path .. ": " .. tostring(err))
+    sayLater("record: could not write " .. path .. ": " .. tostring(err))
     return
   end
   f:write(rec:text())
   f:close()
-  say(string.format("record: %d line%s (%s) saved to %s", #rec.lines,
+  sayLater(string.format("record: %d line%s (%s) saved to %s", #rec.lines,
     #rec.lines == 1 and "" or "s", rec.status, path))
 end
 
@@ -151,7 +171,7 @@ function inveq.startScan(refresh)
   end
   local ok, why = inveq.scanner:scan({ refresh = refresh }, function(result)
     inveq.lastScan = result
-    for _, text in ipairs(report.summary(result)) do say(text) end
+    for _, text in ipairs(report.summary(result)) do sayLater(text) end
   end)
   if ok then
     say("scan started")
@@ -208,6 +228,8 @@ function inveq.teardown()
   self.recording = nil
   if self.recordTimer then pcall(killTimer, self.recordTimer) end
   self.recordTimer = nil
+  if self.outputTimer then pcall(killTimer, self.outputTimer) end
+  self.outputTimer = nil
   for _, id in ipairs(self.triggerIds) do pcall(killTrigger, id) end
   for _, id in ipairs(self.aliasIds) do pcall(killAlias, id) end
   self.triggerIds, self.aliasIds = {}, {}
