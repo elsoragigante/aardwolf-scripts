@@ -33,12 +33,18 @@ One script folder `aard-inveq` holding one script `inveq`. The script creates it
 - Uninstall raises `sysUninstall` and then `sysUninstallPackage` (argument: the package name) **before** removing anything, then removes the triggers, timers, aliases, actions, scripts and keys tagged with the package name, then deletes `<profile>/<package name>/`.
 - `sysLoadEvent` follows "all of the scripts, packages, and modules are installed"; scripts are also run when saved in the editor.
 
-## Not verified without a running Mudlet
+## Checked in Mudlet (2026-12-07, macOS, Aardwolf profile)
 
-1. That the package's script runs right after install (not only at the next profile load). The docs say scripts run on load and on save; the install path was not read. Test: install, then type `inveq help` without reloading.
-2. That the `"^"` trigger fires on the prompt line when the prompt arrives with telnet GA and no newline, and in what form `line` holds it. The fixtures show both a standalone prompt line and a reply sharing the prompt's line; both are handled.
-3. Whether temp triggers, aliases and timers are removed by Mudlet's own uninstall. The package doesn't rely on it: its `sysUninstallPackage` handler kills them first.
-4. That a function (not a string) is accepted as `tempTimer`'s code argument in your Mudlet version.
-5. `lfs.mkdir` in Mudlet's Lua (standard LuaFileSystem; not shown on the wiki).
-6. That the hand-written XML (`ScriptPackage` → `ScriptGroup` → `Script` with `name`, `packageName`, `script`, `eventHandlerList`) imports cleanly. Its layout follows `XMLexport.cpp`, from a summary of that file rather than a verbatim read.
-7. That `tempTimer(0, fn)` runs after the current line is finished (it prints the scan summary).
+The manual checklist passed:
+- The script runs right after install: `inveq help` worked without a profile reload.
+- The `"^"` trigger sees every line. With GA, the prompt has no newline: the next reply's first line shares the prompt's line (`[...] > {eqdata}`). Such lines are kept on screen, as intended.
+- `tempTimer` with a function works (delays, timeouts, deferred output, the recorder's tick).
+- `lfs.mkdir` and `io.open` work: recordings are written under `<profile>/aard-inveq-data/recordings/`.
+- The hand-written package XML imports cleanly.
+- A second install of the same package is refused: "package aard-inveq is already installed".
+- Uninstall removes the alias, the trigger and the `inveq` global; recordings in `aard-inveq-data/` survive; reinstalling works.
+- Text echoed from a trigger onto a line that is then deleted is lost. Output from triggers and timers goes through `tempTimer(0, ...)`, which prints after the line.
+
+## Still not verified
+
+- Whether Mudlet's own uninstall would remove temp triggers, aliases and timers by itself. The package does not depend on it: its `sysUninstallPackage` handler kills them first.
