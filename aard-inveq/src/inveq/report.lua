@@ -18,8 +18,14 @@ end
 function M.summary(result)
   local out = {}
   local nslots = #(result.slots or {})
-  out[#out + 1] = string.format("inveq scan: %s, %d slot%s compared, %d error%s%s",
-    tostring(result.status), nslots, nslots == 1 and "" or "s",
+  local done = 0
+  for _, slot in ipairs(result.slots or {}) do
+    if result.compares and result.compares[slot] then done = done + 1 end
+  end
+  local compared = (done == nslots) and tostring(nslots)
+    or string.format("%d of %d", done, nslots)
+  out[#out + 1] = string.format("inveq scan: %s, %s slot%s compared, %d error%s%s",
+    tostring(result.status), compared, nslots == 1 and "" or "s",
     #(result.errors or {}), #(result.errors or {}) == 1 and "" or "s",
     result.wearableCached and " (wearable table cached)" or "")
   if nslots > 0 then

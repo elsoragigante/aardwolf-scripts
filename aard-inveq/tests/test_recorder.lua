@@ -76,3 +76,12 @@ T.test("report summary lines", function(c)
   c.eq(lines[5], "invdata: 2 carried items")
   c.eq(lines[6], "error: compare body: timeout")
 end)
+
+T.test("report: a stopped scan counts only the slots compared", function(c)
+  local lines = report.summary({
+    status = "stopped", slots = { "head", "body", "feet" }, errors = {},
+    compares = { head = { status = "ok", worn = { score = 25 }, candidates = {} } },
+  })
+  c.eq(lines[1], "inveq scan: stopped, 1 of 3 slots compared, 0 errors")
+  c.eq(lines[4], "body      not run   ")
+end)
