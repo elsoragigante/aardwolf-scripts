@@ -26,6 +26,7 @@ local files = {
   "test_scan",
   "test_recorder",
   "test_glue",
+  "test_api",
 }
 for _, name in ipairs(files) do
   T.file(name)

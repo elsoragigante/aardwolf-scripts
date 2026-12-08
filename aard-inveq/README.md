@@ -2,7 +2,7 @@
 
 A Mudlet (Lua) package for Aardwolf that compares carried equipment with worn equipment and highlights upgrades, including items that fit a slot with nothing worn.
 
-**Status:** `eqcheck` lists upgrades and what fits empty slots; `eqcheck deep` also looks up carried items with `invdetails` for slots no compare covers. Also: data gathering (`inveq scan`) and a recorder for new fixtures.
+**Status:** `eqcheck` lists upgrades and what fits empty slots; `eqcheck deep` also looks up carried items with `invdetails` for slots no compare covers. Also: data gathering (`inveq scan`) and a recorder for new fixtures. Since 0.5.0, a small read-only API for other packages: `inveq.api.getCandidates` returns the object ids `eqcheck` would list ([`docs/api.md`](docs/api.md)); aard-invclean uses it to keep upgrades out of `invclean clean`.
 
 ## Layout
 
@@ -12,6 +12,7 @@ A Mudlet (Lua) package for Aardwolf that compares carried equipment with worn eq
 | `mudlet/main.lua` | The Mudlet glue: one trigger, two aliases (`inveq`, `eqcheck`), timers, file reading and writing, printing, cleanup. No logic of its own |
 | `tools/` | `build.lua` (makes the package) and `packager.lua` (used by the build and the tests) |
 | `docs/mudlet.md` | Which Mudlet APIs are used, and what was verified against the docs |
+| `docs/api.md` | The public API for other packages (`inveq.api`, version 1) |
 | `tests/` | Plain-Lua test runner (`run.lua`), helpers (`testlib.lua`) and tests |
 | `fixtures/` | Raw captured game output, one command per file (see `fixtures/README.md`) |
 | `docs/formats.md` | The output formats, with examples |
@@ -34,6 +35,7 @@ A Mudlet (Lua) package for Aardwolf that compares carried equipment with worn eq
 | `inveq.deep` | `new{scanner, config}` → `run({unchecked, invdata, level, onProgress}, onDone)`; invdetails cache by object id |
 | `inveq.report` | `build(analysis, scanResult, deepResult, config)` → colored lines (segments); `plain(lines)`; `summary(scanResult)`; `linkHint`; `HELP` |
 | `inveq.screen` | `decide(line, {consumed, hide, busy, debug, promptPattern})` → `"keep"`, `"delete"` or `"strip", text` |
+| `inveq.api` | `new{isBusy, scan, stop, analyze, timer, cancelTimer, clock, now}` → state with `public` (published as `inveq.api`: `version`, `getCandidates(opts, cb)`, `isBusy()`), `remember(analysis)`, `shutdown()`; `candidates(analysis)` → upgrades, emptySlot, unchecked |
 | `inveq.levelwatch` | `new()` → `update(level)` → message on a level increase, else nil; `reset()` |
 | `inveq.config` | Defaults (see below); `apply(cfg, overrides)`, `readOverrideFile(path)` |
 

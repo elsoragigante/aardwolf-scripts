@@ -4,7 +4,7 @@ Checked on 2026-12-07 against the Mudlet wiki (Manual: Mudlet_Packages, Mudlet_O
 
 ## What the package contains
 
-One script folder `aard-inveq` holding one script `inveq`. The script creates its trigger and its two aliases (`inveq ...`, `eqcheck [deep]`) at run time (`tempRegexTrigger`, `tempAlias`) and keeps their ids in the global `inveq`. Temp items have no names in the editors, so they cannot clash with other packages; the only global is `inveq`, and named event handlers use the user name `inveq` (handler names `uninstall`, `level`, `connect`).
+One script folder `aard-inveq` holding one script `inveq`. The script creates its trigger and its two aliases (`inveq ...`, `eqcheck [deep]`) at run time (`tempRegexTrigger`, `tempAlias`) and keeps their ids in the global `inveq`. Temp items have no names in the editors, so they cannot clash with other packages; the only global is `inveq` (0.5.0: with the public API table `inveq.api`, see `docs/api.md`), and named event handlers use the user name `inveq` (handler names `uninstall`, `level`, `connect`).
 
 ## API use
 
@@ -31,6 +31,14 @@ One script folder `aard-inveq` holding one script `inveq`. The script creates it
 | `echoLink(text, command, hint, true)` | optional `[wear]` links (`links = true`) | Mudlet source `src/TLuaInterpreterUI.cpp` (development branch, read verbatim): `echoLink([windowName], text, command, hint, [useCurrentFormat])`; hint is required; command is a string of Lua code or a function; with four arguments a boolean fourth is the format flag. The package passes a Lua string `send("wear <id>", false)` |
 | `gmcp.char.status.level` | character level for `eqcheck deep` | Mudlet docs (Supported_Protocols): GMCP data is stored in the `gmcp` table. Aardwolf's GMCP page: `char.status` and `char.base` both carry `level`, module names lowercase. Not verified: that Mudlet subscribes to Aardwolf's `char` module by default, and the table's key case (the code tries `char` and `Char`, `status` and `base`, and falls back to `characterLevel`) |
 | `loadfile`, `setfenv`, `pcall` | settings file `aard-inveq-data/config.lua` | Standard Lua 5.1; the file runs with an empty environment |
+
+## Two packages, two catch-all triggers (0.5.0)
+
+aard-invclean also has a `"^"` trigger and sends `invdata` (and `invdata <id>`, `keyring data`, `invdetails <id>`). Read from the code of both packages:
+
+- Each package's capture machine looks at a line only while one of its own requests is pending (`capture:wantsLines()`: a pending request, or the blank lines right after its own block). With nothing pending, a `{invdata}` block from the other package is neither taken nor hidden nor edited (`tests/test_api.lua`, "isolation"). inveq also never deletes a bare prompt unless it is itself busy.
+- `deleteLine()` is visual only: the other package's trigger still fires on a line one package hides (Mudlet docs).
+- What the code cannot rule out: both packages sending the same command at the same moment (a user typing `eqcheck` while `invclean plan` scans). The first `{invdata}` reply would go to whichever request was pending first. aard-invclean avoids this from its side: it waits for `inveq.api.getCandidates` before its own scan, and checks `inveq.api.isBusy()` before starting a scan. inveq does not know about aard-invclean and does not check it.
 
 ## Install, upgrade, uninstall (from `Host.cpp`)
 
@@ -61,6 +69,8 @@ The manual checklist passed:
 - GMCP: Mudlet fills `gmcp.char` on this profile without any setup. Keys are lowercase as Aardwolf sends them: `gmcp.char.status.level` and `gmcp.char.base.level` (both 28). `inveq level` reports `gmcp.char.status.level`. Also present: `char.base` (tier, remorts), `char.stats`, `char.maxstats`, `char.vitals`, `char.worth`.
 
 ## Still not verified
+
+- 0.5.0: `inveq.api` has not been called in Mudlet yet: that `getCandidates` prints nothing on screen and its scan hides lines like `eqcheck` does; that two packages' `"^"` triggers both see every line (expected from the docs).
 
 - Session 4: cutting `{eqdata}` from the prompt's line with `selectString`/`replace("")` inside the catch-all trigger (documented calls, not yet run in Mudlet). Hiding bare prompts with `deleteLine()` while busy: with GA, whether Mudlet ever runs triggers on a prompt that is later joined by more text on the same screen line.
 - Session 4: the level-up reminder on a real level gain (needs a level up), and that no reminder appears on login.

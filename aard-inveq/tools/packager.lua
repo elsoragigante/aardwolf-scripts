@@ -7,7 +7,7 @@
 local M = {}
 
 M.PACKAGE = "aard-inveq"
-M.VERSION = "0.4.0"
+M.VERSION = "0.5.0"
 M.AUTHOR = "elsoragigante"
 M.DESCRIPTION = "Aardwolf: compare carried equipment with worn equipment (eqcheck upgrade report, scan and recorder)."
 

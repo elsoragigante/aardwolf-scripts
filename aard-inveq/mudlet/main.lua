@@ -3,7 +3,8 @@
 -- tools/build.lua inserts the pure modules from src/inveq where the
 -- @@PRELOADS@@ marker below is. This file only wires Mudlet to them:
 -- a catch-all trigger, two aliases (inveq, eqcheck), timers, file
--- reading/writing, printing and cleanup.
+-- reading/writing, printing, cleanup, and the public read-only API
+-- inveq.api (docs/api.md) that other packages may call.
 -- All logic lives in src/inveq.
 --
 -- Everything created here is recorded in the global table `inveq` and removed
@@ -42,6 +43,7 @@ local analyze = require("inveq.analyze")
 local deep = require("inveq.deep")
 local screen = require("inveq.screen")
 local levelwatch = require("inveq.levelwatch")
+local apimod = require("inveq.api")
 
 local HANDLER_USER = "inveq"
 
@@ -133,6 +135,27 @@ inveq.scanner = scan.new{
   config = config,
 }
 inveq.deep = deep.new{ scanner = inveq.scanner, config = config }
+
+-- The public API (docs/api.md): the eqcheck scan and analysis without the
+-- report. Other packages call inveq.api.getCandidates through pcall.
+inveq.apiState = apimod.new{
+  isBusy = function() return inveq ~= nil and inveq.isBusy() end,
+  scan = function(onDone)
+    if not inveq then return false, "not loaded" end
+    if inveq.recording then return false, "a scan is already running" end
+    return inveq.scanner:scan({}, function(result)
+      if inveq then inveq.lastApiScan = result end
+      onDone(result)
+    end)
+  end,
+  stop = function() if inveq then inveq.scanner:stop() end end,
+  analyze = function(result) return analyze.analyze(result, config) end,
+  timer = function(seconds, fn) return tempTimer(seconds, fn) end,
+  cancelTimer = function(id) killTimer(id) end,
+  clock = clock,
+  now = os.time,
+}
+inveq.api = inveq.apiState.public
 
 -- Remove `text` from the current line and keep the rest (a capture tag on
 -- the prompt's line). selectString matches a plain substring and returns -1
@@ -309,6 +332,7 @@ function inveq.eqcheck(args)
     end
     local analysis = analyze.analyze(result, config)
     inveq.lastAnalysis = analysis
+    inveq.apiState:remember(analysis, result.errors)
     inveq.lastDeep = nil
     if not (wantDeep and #analysis.unchecked > 0) then
       printReport(analysis, result, nil)
@@ -393,6 +417,7 @@ function inveq.teardown()
   local self = inveq
   if not self then return end
   pcall(function() self.scanner:shutdown() end)
+  pcall(function() self.apiState:shutdown() end)
   if self.recording then self.recording:cancel() end
   self.recording = nil
   if self.recordTimer then pcall(killTimer, self.recordTimer) end
