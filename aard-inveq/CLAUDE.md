@@ -1,10 +1,10 @@
 # aard-inveq: notes for future sessions
 
 ## Goal
-A Mudlet package for Aardwolf that compares carried equipment with worn equipment and highlights upgrades, including items that fit an empty slot. Done: the parsing layer, the capture/scan layer, the Mudlet glue, the recorder, the package build (Sessions 1-2) and the analysis and report behind `eqcheck` / `eqcheck deep` (Session 3: `analyze.lua`, `deep.lua`, `report.build`). Next: whatever the manual Mudlet checklist turns up.
+A Mudlet package for Aardwolf that compares carried equipment with worn equipment and highlights upgrades, including items that fit an empty slot. Done: the parsing layer, the capture/scan layer, the Mudlet glue, the recorder, the package build (Sessions 1-2) and the analysis and report behind `eqcheck` / `eqcheck deep` (Session 3: `analyze.lua`, `deep.lua`, `report.build`), and polish in Session 4 (`screen.lua`: clean console during scans; item levels and merged duplicates in the report; `levelwatch.lua`: level-up reminder). Not done: bags (`includeBags`) waits for a capture of `compare <slot> wearable containers` (`fixtures/compare_body_containers.txt`). Next: whatever the manual Mudlet checklist turns up.
 
 ## Boundaries
-- Work only inside `aard-inveq/`. Don't touch sibling folders in `Aardwolf-scripts/`, and don't add files at the repo root without asking.
+- Repository-wide conventions are in `../CLAUDE.md` (layout, prefixes, recorder first, git). Work only inside `aard-inveq/`. Don't touch sibling folders in `Aardwolf-scripts/`, and don't add files at the repo root without asking.
 - `fixtures/` holds real captures. Don't edit them. To cover a case they lack, put a synthetic line in the test itself.
 - Don't guess at unknown game formats (listed in `docs/formats.md`). Ask the user for a capture.
 

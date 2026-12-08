@@ -1,0 +1,18 @@
+# Aardwolf-scripts
+
+Mudlet (Lua) scripts for [Aardwolf](https://www.aardwolf.com/). Each script family lives in its own folder and builds into one Mudlet package you install with the Package Manager.
+
+## Families
+
+| Folder | What it does |
+|---|---|
+| [`aard-inveq/`](aard-inveq/README.md) | `eqcheck`: compares carried equipment with worn equipment and lists upgrades and items for empty slots |
+
+## How the repository is organized
+
+- **One folder per family**, named `aard-<name>`, each with its own README, tests and build. A family builds one self-contained `.mpackage`; no family needs another.
+- **A unique prefix per family** (`inveq` for aard-inveq) for everything visible in Mudlet: globals, aliases, event handlers, data folders. Families never clash when installed together.
+- **Pure Lua in `src/`**, tested outside Mudlet with LuaJIT: `luajit aard-<name>/tests/run.lua`. Mudlet-specific code stays in a thin `mudlet/` layer.
+- **Recorder first:** real game output is captured into `fixtures/` before a parser is written for it, and `docs/formats.md` describes each format.
+
+See [`CLAUDE.md`](CLAUDE.md) for the working conventions (branches, commits, tests).
