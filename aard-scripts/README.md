@@ -3,7 +3,7 @@
 One Mudlet package for Aardwolf that holds the features of aard-inveq and aard-invclean on top of a single shared inventory model: one scan, kept current by the game's `invmon` events, checked by `verify`.
 
 - **0.1.x (Session A):** the read-only core: model, invmon events, scan, verify. Run once in Mudlet (`fixtures/mudlet_01`).
-- **0.2.0-0.2.1 (Session B):** aard-inveq 0.5.1's `eqcheck` runs here, on the model, with caching. Same report text for the same data. 0.2.0 checked in Mudlet up to the first eqcheck (same report as aard-inveq's); 0.2.1 hides the `wearable` header that 0.2.0 left on a prompt line. Rest of the checklist: `docs/mudlet.md`.
+- **0.2.0-0.2.2 (Session B):** aard-inveq 0.5.1's `eqcheck` runs here, on the model, with caching. Same report text for the same data. Checked in Mudlet through the cached eqcheck, a gear change and eqcheck deep; 0.2.1 hides the `wearable` header that 0.2.0 left on a prompt line, 0.2.2 fixes the order of eqcheck deep's lines when everything is cached. Rest of the checklist: `docs/mudlet.md`.
 
 The old packages keep working until their features move here (see `CLAUDE.md`, "Roadmap").
 

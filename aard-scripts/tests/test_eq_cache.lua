@@ -276,3 +276,15 @@ T.test("screen: wearable's header on the prompt's line is hidden (seen in Mudlet
   c.eq(shown, { P }, "only the last prompt is left")
   c.truthy(EG.has(fm, REPORT_HEAD), "the report")
 end)
+
+T.test("eqcheck deep from the invdetails cache: 'looking up' comes before the report (seen in Mudlet, 0.2.1)", function(c)
+  local fm = primed("deeporder", { responses = invdetailsReplies() })
+  eqcheck(fm, "deep")
+  fm.echoed, fm.sent = {}, {}
+  eqcheck(fm, "deep")
+  c.eq(count(fm.sent, "^invdetails "), 0, "all from the cache")
+  local out = EG.echoed(fm)
+  local a = string.find(out, "eqcheck deep: looking up", 1, true)
+  local b = string.find(out, "\neqcheck\n", 1, true)
+  c.truthy(a and b and a < b, "order: " .. out)
+end)

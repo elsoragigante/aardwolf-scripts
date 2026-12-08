@@ -478,14 +478,11 @@ function Q:runDeep(outcome)
     self.say("eqcheck deep: busy")
     return self:printReport(outcome, nil)
   end
-  local started, err = self.deep:run({
-    unchecked = analysis.unchecked,
-    invdata = inv,
-    level = level,
-    onProgress = function(done, total)
-      self.say(string.format("eqcheck deep: %d of %d items", done, total))
-    end,
-  }, function(deepResult)
+  -- When every item is in the invdetails cache, the lookups finish inside
+  -- deep:run; the "looking up" line must still come before the report
+  -- (seen in Mudlet, 0.2.1: it came after; aard-inveq had the same order).
+  local announced, early = false, nil
+  local function done(deepResult)
     self.engine:release(job, deepResult.status == "ok")
     self.lastDeep = deepResult
     if deepResult.status == "stopped" then
@@ -493,11 +490,24 @@ function Q:runDeep(outcome)
       return
     end
     self:printReport(outcome, deepResult)
+  end
+  local started, err = self.deep:run({
+    unchecked = analysis.unchecked,
+    invdata = inv,
+    level = level,
+    onProgress = function(n, total)
+      self.say(string.format("eqcheck deep: %d of %d items", n, total))
+    end,
+  }, function(deepResult)
+    if announced then return done(deepResult) end
+    early = deepResult
   end)
   if started then
     self.say(string.format("eqcheck deep: looking up %d carried items for %s",
       #deepmod.itemsToCheck(inv, self.config.deepTypes),
       table.concat(analyze.uncheckedSlots(analysis), ", ")))
+    announced = true
+    if early then done(early) end
   else
     self.engine:release(job, false)
     self.say("eqcheck deep: " .. tostring(err))

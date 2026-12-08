@@ -14,7 +14,7 @@ end)
 
 T.test("package metadata: name, version only in packager.lua", function(c)
   c.eq(packager.PACKAGE, "aard-scripts")
-  c.eq(packager.VERSION, "0.2.1")
+  c.eq(packager.VERSION, "0.2.2")
   local cfg = packager.config("0.1.0", "2026-12-08T00:00:00Z")
   c.truthy(string.find(cfg, 'mpackage = "aard-scripts"', 1, true))
   local xml = packager.xml("x < y")
