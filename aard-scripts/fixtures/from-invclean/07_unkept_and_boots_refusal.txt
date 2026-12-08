@@ -1,0 +1,23 @@
+inv filter unkept
+sell boots
+invdata
+     Aylorian Academy training boots (1)
+( 6) ** Items on Keyring **
+
+[833/833hp 614/614mn 957/957mv 41qt 141tnl] > Master Weaponsmith Xena is not interested in Aylorian Academy training boots.
+
+[833/833hp 614/614mn 957/957mv 41qt 141tnl] > {invdata}
+3887166067,,@YAylorian @CAcademy @Wtraining boots@w,1,7,0,-1,-1
+3997374231,NK,@WDaily Blessing @CCampaign Reset Token@w,1,6,1,-1,-1
+3997374230,NK,@WDaily Blessing @YReset Token@w,1,6,1,-1,-1
+3984231587,KGH,@C(@w!@C(@GGriffon's Blood@C)@w!@C)@w,1,8,0,-1,-1
+3889210617,K,@YAylorian @CAcademy @Wcanoe@w,1,15,0,-1,-1
+3935674519,K,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3935694769,K,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3887193971,KGH,@RVladia's @WShopping Bag@w,1,11,0,-1,-1
+3887164454,KH,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164453,KH,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164451,KH,@CAcademy Refresh Potion@w,1,8,0,-1,-1
+3887164450,KH,@YAcademy Healing Potion@w,1,8,0,-1,-1
+3887164449,KH,@YAcademy Healing Potion@w,1,8,0,-1,-1
+{/invdata}

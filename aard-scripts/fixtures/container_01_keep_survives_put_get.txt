@@ -1,0 +1,43 @@
+keep 3887164451
+put 3887164451 3887193971
+invdata 3887193971
+get 3887164451 3887193971
+invdata
+unkeep 3887164451
+Keep status added to Academy Refresh Potion.
+**NOTE: This is NOT the same as a 'keepflag' which is a trivia point
+        option that makes an item not count towards your item limit.
+
+[*Daily Blessing*] [698/914hp 664/664mn 1011/1011mv 0qt 438tnl] > You put Academy Refresh Potion into Vladia's Shopping Bag.
+
+[*Daily Blessing*] [698/914hp 664/664mn 1011/1011mv 0qt 438tnl] > {invdata 3887193971}
+3887164451,KH,@CAcademy Refresh Potion@w,1,8,0,-1,-1
+3996271343,NGH,@x226x|| @x048A MAGIC SCHOOL BUS @x226||x@w,1,20,1,-1,-1
+3984220121,,an entry pass,1,10,0,-1,-1
+3984232537,,a fishing permit,10,10,0,-1,-1
+3992824926,G,a Pet Store Employee ID Card,1,10,0,-1,-1
+3885544000,,an @RAardwolf @YNewbie Guide @D- @WUnedited@w (type @Rread newguide@w),1,6,0,-1,-1
+3887586543,H,@YAylorian @CAcademy @Wportal@w,1,20,0,-1,-1
+{/invdata}
+
+[*Daily Blessing*] [698/914hp 664/664mn 1011/1011mv 0qt 438tnl] > You get Academy Refresh Potion from Vladia's Shopping Bag.
+
+[*Daily Blessing*] [698/914hp 664/664mn 1011/1011mv 0qt 438tnl] > {invdata}
+3887164451,KH,@CAcademy Refresh Potion@w,1,8,0,-1,-1
+4002204665,G,an odd scroll,0,13,0,-1,1193698
+4001805053,,a parts bag,19,11,0,-1,-1
+4001805052,,a rusted key,19,13,0,-1,1143131
+3997374231,N,@WDaily Blessing @CCampaign Reset Token@w,1,6,1,-1,-1
+3997374230,N,@WDaily Blessing @YReset Token@w,1,6,1,-1,-1
+3984231587,GH,@C(@w!@C(@GGriffon's Blood@C)@w!@C)@w,1,8,0,-1,-1
+3889210617,,@YAylorian @CAcademy @Wcanoe@w,1,15,0,-1,-1
+3935674519,,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3935694769,K,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3887193971,GH,@RVladia's @WShopping Bag@w,1,11,0,-1,-1
+3887164454,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164453,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164450,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+3887164449,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+{/invdata}
+
+[*Daily Blessing*] [698/914hp 664/664mn 1011/1011mv 0qt 438tnl] > Keep status removed from Academy Refresh Potion.

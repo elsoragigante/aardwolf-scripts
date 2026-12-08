@@ -1,0 +1,49 @@
+invmon
+You will now see inventory update tags.
+
+[*Daily Blessing*] [586/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+put 3887164451 3887193971
+{invmon}6,3887164451,3887193971,-1
+You put Academy Refresh Potion into Vladia's Shopping Bag.
+
+[*Daily Blessing*] [586/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+get 3887164451 3887193971
+{invmon}5,3887164451,3887193971,-1
+You get Academy Refresh Potion from Vladia's Shopping Bag.
+
+[*Daily Blessing*] [586/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+unkeep 3887164451
+Your Academy Refresh Potion is not kept.
+
+[*Daily Blessing*] [586/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+
+Global Quest: Tiana has completed Global Quest # 6758.
+
+
+keep 3887164451
+Keep status added to Academy Refresh Potion.
+**NOTE: This is NOT the same as a 'keepflag' which is a trivia point
+        option that makes an item not count towards your item limit.
+{invitem}3887164451,KH,Academy Refresh Potion,1,8,0,-1,-1
+
+[*Daily Blessing*] [600/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+unkeep 3887164451
+Keep status removed from Academy Refresh Potion.
+{invitem}3887164451,H,Academy Refresh Potion,1,8,0,-1,-1
+
+[*Daily Blessing*] [600/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+remove shield
+{invmon}1,4000542723,-1,23
+You stop using [[a make-shift shield]] as a shield.
+
+[*Daily Blessing*] [600/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+
+INFO: 1 minute of bonus experience remaining.
+
+wear shield
+You wear [[a make-shift shield]] as a shield.
+{invmon}2,4000542723,-1,23
+
+[*Daily Blessing*] [614/914hp 664/664mn 1011/1011mv 0qt 438tnl] >
+invmon
+You will no longer see inventory update tags.

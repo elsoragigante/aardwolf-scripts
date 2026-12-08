@@ -1,0 +1,490 @@
+-- aard.engine: the core of aard-scripts. Pure Lua 5.1, no Mudlet APIs: the
+-- glue injects sending, timers, the clock and output.
+--
+-- It owns the inventory model and keeps it current:
+--   * seeding scan (seed): invdata, eqdata, keyring data, invdata <bag>...;
+--     on success the model is replaced atomically
+--   * invmon events: {invmon}/{invitem} tags applied as they arrive
+--   * verify: one `invdata`, diffed against the carried items, applied, and
+--     any drift written to drift.log with the last events
+--   * refresh: dirty items (an event for an unknown id, an "added" event
+--     whose {invitem} never came) are re-read on their own (autoRefresh)
+--   * the invmon toggle handshake, turned on at the first prompt (autoInvmon)
+--
+--   local e = engine.new{
+--     config, clock, timer = function(sec, fn) return h end, cancelTimer,
+--     send = gate,                 -- the glue's gate; returns false when refused
+--     say = function(text) end,    -- one line for the user
+--     appendDrift = function(text) end,
+--     otherPackages = function() return { invclean = true } end,
+--   }
+--   local d = e:feed(line)   -- { action = "keep"|"delete"|"strip", texts }
+--
+-- Nothing here changes the character. Future mutating features must call
+-- verify immediately before acting and revalidate against its result.
+local util = require("aard.util")
+local prompt = require("aard.prompt")
+local modelmod = require("aard.model")
+local invmon = require("aard.invmon")
+local toggle = require("aard.toggle")
+local scan = require("aard.scan")
+local screen = require("aard.screen")
+local driftlog = require("aard.driftlog")
+local aardlog = require("aard.log")
+
+local M = {}
+
+local E = {}
+E.__index = E
+
+function M.new(o)
+  local e = setmetatable({}, E)
+  local cfg = assert(o.config, "engine.new: config is required")
+  e.config = cfg
+  e.clock = o.clock or os.time
+  e.timer = assert(o.timer, "engine.new: timer is required")
+  e.cancelTimerFn = o.cancelTimer
+  e.send = assert(o.send, "engine.new: send is required")
+  e.say = o.say or function() end
+  e.appendDrift = o.appendDrift
+  e.otherPackages = o.otherPackages or function() return {} end
+  e.log = aardlog.new{ clock = e.clock, size = 300, sink = o.logSink }
+  e.model = modelmod.new{ clock = e.clock, timerTolerance = cfg.timerToleranceSec }
+  e.scanner = scan.new{ send = e.send, timer = e.timer, cancelTimer = e.cancelTimerFn,
+    clock = e.clock, config = cfg,
+    onEvent = function(kind, text) e.log:add(kind == "refused" and "warn" or "debug", kind .. ": " .. text) end }
+  e.invmon = invmon.new{ model = e.model, clock = e.clock, timer = e.timer,
+    cancelTimer = e.cancelTimerFn, config = cfg, log = e.log,
+    onRefresh = function(reason) e:requestRefresh(reason) end }
+  e.toggle = toggle.new{ send = e.send, timer = e.timer, cancelTimer = e.cancelTimerFn,
+    timeout = cfg.invmonTimeout, onState = function(state, why) e:onToggleState(state, why) end }
+  e.job = nil
+  e.waiters = {}
+  e.drifts = 0
+  e.lastDrift = nil
+  e.lastVerify = nil
+  e.autoArmed = cfg.autoInvmon and true or false
+  e.noEventsWarned = false
+  e.invmonSkipped = nil
+  e.refreshHandle = nil
+  e.lastEventAt = nil
+  return e
+end
+
+---------------------------------------------------------------------------
+-- Helpers
+
+function E:defer(fn)
+  self.timer(0, fn)
+end
+
+-- A callback that runs at most once and never throws into the caller.
+local function once(cb)
+  local done = false
+  return function(...)
+    if done or type(cb) ~= "function" then return end
+    done = true
+    pcall(cb, ...)
+  end
+end
+M.once = once
+
+function E:isBusy()
+  return self.job ~= nil or self.toggle:isPending()
+end
+
+function E:age()
+  local at = self.model.verifiedAt or self.model.seededAt
+  if not at then return nil end
+  return self.clock() - at
+end
+
+-- Stale: never seeded, uncertain, or (without invmon events) too old.
+function E:isStale()
+  local m = self.model
+  if not m:isSeeded() then return true, "not scanned yet" end
+  if m.uncertain then return true, "uncertain: " .. tostring(m.uncertainWhy) end
+  if self.toggle.state ~= "on" and (self:age() or 0) > (tonumber(self.config.modelMaxAgeSec) or 1800) then
+    return true, "older than modelMaxAgeSec without invmon events"
+  end
+  return false
+end
+
+---------------------------------------------------------------------------
+-- Lines
+
+function E:applyEvent(ev)
+  self.lastEventAt = self.clock()
+  if self.job then self.job.events[#self.job.events + 1] = ev end
+  local note = self.invmon:apply(ev)
+  self.log:add("debug", tostring(ev.text) .. " -> " .. tostring(note))
+end
+
+-- Feed one incoming line. Returns the screen decision.
+function E:feed(line)
+  line = string.gsub(tostring(line or ""), "\r$", "")
+  local cfg = self.config
+  local body, hasPrompt = prompt.strip(line, cfg.promptPattern)
+  local tags = {}
+  local evs = invmon.parse(body)
+  for _, ev in ipairs(evs) do
+    if ev.kind ~= "malformed" then tags[#tags + 1] = ev.text end
+    self:applyEvent(ev)
+  end
+  local consumed, hide = false, false
+  local reply
+  if #evs == 0 then
+    if self.scanner:wantsLines() then consumed, hide = self.scanner:feed(line) end
+    if not consumed then reply = self.toggle:feedText(body) end
+  end
+  local d = screen.decide(line, {
+    consumed = consumed, hide = hide, tags = tags, ownReply = reply == "ours",
+    busy = self.scanner:isRunning() or self.toggle:isPending(),
+    debug = self.log.debug, promptPattern = cfg.promptPattern,
+  })
+  if hasPrompt and self.autoArmed then
+    self.autoArmed = false
+    self:defer(function() self:autoEnable() end)
+  end
+  return d
+end
+
+---------------------------------------------------------------------------
+-- invmon toggle
+
+function E:autoEnable()
+  if self.toggle.state == "on" or self.toggle:isPending() then return end
+  local others = self.otherPackages() or {}
+  if others.invclean and not self.config.invmonWithInvclean then
+    self.invmonSkipped = "aard-invclean is installed"
+    self.say("invmon not turned on: aard-invclean is installed and its keep/sell/dispose stop on "
+      .. "{invmon}/{invitem} reply lines. 'aard invmon on' turns it on anyway (turn it off before "
+      .. "invclean acts), or set invmonWithInvclean = true.")
+    return
+  end
+  self:setInvmon("on", nil)
+end
+
+function E:setInvmon(want, cb)
+  cb = once(cb)
+  if want ~= "on" and want ~= "off" then return cb(false, self.toggle.state, "want on or off") end
+  if self.toggle.state == want then return cb(true, want, "already " .. want) end
+  if want == "on" then self.invmonSkipped = nil end
+  self.toggle:set(want, function(ok, state, why) cb(ok, state, why) end)
+end
+
+function E:onToggleState(state, why)
+  self.log:add("debug", "invmon state " .. tostring(state) .. " (" .. tostring(why) .. ")")
+  if state == "noevents" then
+    if not self.noEventsWarned then
+      self.noEventsWarned = true
+      self.say(string.format("invmon did not answer: no-events mode. The inventory model still works "
+        .. "but counts as stale after %s; 'aard verify' or 'aard scan' refresh it.",
+        util.duration(self.config.modelMaxAgeSec)))
+    end
+  elseif state == "on" then
+    self.noEventsWarned = false
+    if self.model:isSeeded() and self.wasOff then
+      self.model:setUncertain("invmon was off: events may have been missed")
+    end
+    self.wasOff = false
+  else
+    self.wasOff = true
+  end
+end
+
+---------------------------------------------------------------------------
+-- Read jobs
+
+local function idSet(events)
+  local s = {}
+  for _, ev in ipairs(events or {}) do
+    local id = ev.id or (ev.row and ev.row.id)
+    if id then s[id] = true end
+    if ev.containerId and ev.containerId ~= -1 then s[ev.containerId] = true end
+  end
+  return s
+end
+
+-- Entries for ids that events touched while the read ran are explained.
+local function explain(report, events)
+  local touched = idSet(events)
+  for _, list in ipairs({ report.added or {}, report.removed or {}, report.changed or {} }) do
+    for _, e in ipairs(list) do
+      if touched[e.id] then e.expected = true end
+    end
+  end
+  report.ok = modelmod.unexpected(report) == 0
+  return report
+end
+
+function E:replay(events)
+  for _, ev in ipairs(events or {}) do self.invmon:apply(ev, { replay = true }) end
+end
+
+function E:startJob(kind)
+  local job = { kind = kind, events = {} }
+  self.job = job
+  return job
+end
+
+function E:endJob(job, ok, err)
+  if self.job == job then self.job = nil end
+  self:afterJob(job.kind, ok, err)
+end
+
+-- Full scan. cb(ok, errOrResult) exactly once.
+function E:scan(cb)
+  cb = once(cb)
+  if self.job then return cb(false, "busy (" .. self.job.kind .. ")") end
+  local job = self:startJob("seed")
+  local started, err = self.scanner:seed(function(r)
+    if r.status == "ok" then
+      self.model:replace{ inventory = r.inventory, worn = r.worn, keys = r.keys, containers = r.containers }
+      self:replay(job.events)
+      self.lastScan = { at = self.clock(), sent = #r.sent }
+      self.log:add("debug", "scan done: " .. #r.sent .. " reads")
+      cb(true, r)
+      self:endJob(job, true)
+    else
+      local why = r.status .. (#r.errors > 0 and (": " .. table.concat(r.errors, "; ")) or "")
+      self.log:add("debug", "scan " .. why .. "; model unchanged")
+      cb(false, why)
+      self:endJob(job, false, why)
+    end
+  end)
+  if not started then
+    if self.job == job then self.job = nil end
+    cb(false, err)
+  end
+end
+
+function E:recordDrift(report, label)
+  if report.ok then return end
+  self.drifts = self.drifts + 1
+  self.lastDrift = { at = self.clock(), label = label, added = #report.added,
+    removed = #report.removed, changed = #report.changed }
+  if self.appendDrift then
+    local n = tonumber(self.config.driftEvents) or 30
+    pcall(self.appendDrift, driftlog.format(report, self.invmon:recent(n), self.clock(), label))
+  end
+end
+
+-- One `invdata`, diffed with the carried items and applied. A model that was
+-- never seeded or is uncertain gets a full rescan instead.
+-- cb(report) exactly once: report = { status = "ok"|"failed"|"stopped"|"busy",
+--   ok, added, removed, changed, rescanned, error }
+function E:verify(cb)
+  cb = once(cb)
+  if self.job then return cb({ status = "busy", ok = false, error = "busy (" .. self.job.kind .. ")" }) end
+  local m = self.model
+  local function finish(job, report)
+    report.status = "ok"
+    explain(report, job.events)
+    self:recordDrift(report, report.rescanned and "verify (rescan)" or "verify")
+    self.lastVerify = { at = self.clock(), ok = report.ok, rescanned = report.rescanned }
+    cb(report)
+    self:endJob(job, true)
+  end
+  local function failed(job, r)
+    local why = r.status .. (#(r.errors or {}) > 0 and (": " .. table.concat(r.errors, "; ")) or "")
+    cb({ status = r.status == "stopped" and "stopped" or "failed", ok = false, error = why,
+      added = {}, removed = {}, changed = {} })
+    self:endJob(job, false, why)
+  end
+  if not m:isSeeded() or m.uncertain then
+    local wasSeeded = m:isSeeded()
+    local job = self:startJob("verify")
+    local started, err = self.scanner:seed(function(r)
+      if r.status ~= "ok" then return failed(job, r) end
+      local report
+      if wasSeeded then
+        report = m:diff(r.inventory, "carried")
+      else
+        report = { added = {}, removed = {}, changed = {}, ok = true }
+      end
+      report.rescanned = true
+      m:replace{ inventory = r.inventory, worn = r.worn, keys = r.keys, containers = r.containers }
+      self:replay(job.events)
+      finish(job, report)
+    end)
+    if not started then
+      if self.job == job then self.job = nil end
+      cb({ status = "busy", ok = false, error = err, added = {}, removed = {}, changed = {} })
+    end
+    return
+  end
+  local job = self:startJob("verify")
+  local started, err = self.scanner:read({ { scope = "carried" } }, function(r)
+    if r.status ~= "ok" then return failed(job, r) end
+    local report = m:applyScope(r.reads[1].rows, "carried", "invdata")
+    self:replay(job.events)
+    finish(job, report)
+  end)
+  if not started then
+    if self.job == job then self.job = nil end
+    cb({ status = "busy", ok = false, error = err, added = {}, removed = {}, changed = {} })
+  end
+end
+
+-- Dirty items are re-read where they are (autoRefresh).
+function E:requestRefresh(reason)
+  self.log:add("debug", "refresh requested: " .. tostring(reason))
+  if not self.config.autoRefresh or not self.model:isSeeded() then return end
+  if self.refreshHandle ~= nil then return end
+  local delay = tonumber(self.config.refreshDelaySec) or 3
+  local entry = {}
+  self.refreshHandle = entry
+  entry.h = self.timer(delay, function()
+    if self.refreshHandle ~= entry then return end
+    self.refreshHandle = nil
+    self:refresh()
+  end)
+end
+
+function E:cancelRefresh()
+  local entry = self.refreshHandle
+  self.refreshHandle = nil
+  if entry and entry.h ~= nil and self.cancelTimerFn then pcall(self.cancelTimerFn, entry.h) end
+end
+
+function E:refresh(cb)
+  cb = once(cb)
+  if self.job or self.toggle:isPending() then
+    self:requestRefresh("busy, later")
+    return cb(false, "busy")
+  end
+  local scopes, seen = {}, {}
+  local function add(key, scope)
+    if not seen[key] then seen[key] = true; scopes[#scopes + 1] = { scope = scope } end
+  end
+  for _, it in ipairs(self.model:dirtyItems()) do
+    local loc = modelmod.location(it)
+    if loc == "bag" then add("bag" .. util.idString(it.containerId), { bag = it.containerId })
+    else add(loc, loc) end
+  end
+  if #scopes == 0 then
+    self.model.needsRefresh = false
+    return cb(true, "nothing dirty")
+  end
+  local job = self:startJob("refresh")
+  local started = self.scanner:read(scopes, function(r)
+    if r.status ~= "ok" then
+      cb(false, r.status)
+      return self:endJob(job, false, r.status)
+    end
+    local total = { added = {}, removed = {}, changed = {} }
+    for _, rd in ipairs(r.reads) do
+      local src = (rd.scope == "worn" and "eqdata") or (rd.scope == "keyring" and "keyring") or "invdata"
+      local rep = self.model:applyScope(rd.rows, rd.scope, src)
+      for _, k in ipairs({ "added", "removed", "changed" }) do
+        for _, e in ipairs(rep[k]) do total[k][#total[k] + 1] = e end
+      end
+    end
+    self:replay(job.events)
+    explain(total, job.events)
+    self:recordDrift(total, "refresh")
+    cb(true, total)
+    self:endJob(job, true)
+  end)
+  if not started then
+    if self.job == job then self.job = nil end
+    cb(false, "busy")
+  end
+end
+
+function E:afterJob(kind, ok, err)
+  if #self.waiters > 0 then
+    local stale = self:isStale()
+    if not stale then
+      self:fireWaiters(true)
+    elseif kind == "seed" and not ok then
+      self:fireWaiters(false, err or "scan failed")
+    elseif not self.job then
+      self:scan(function() end)
+    end
+  end
+  if self.model.needsRefresh and not self.job then self:requestRefresh("after " .. kind) end
+end
+
+function E:fireWaiters(ok, err)
+  local ws = self.waiters
+  self.waiters = {}
+  for _, w in ipairs(ws) do w(ok, err) end
+end
+
+-- Make sure the model is seeded and not stale. cb(ok, err) exactly once,
+-- never synchronously.
+function E:ensure(cb)
+  cb = once(cb)
+  if not self.job and not self:isStale() then
+    return self:defer(function() cb(true) end)
+  end
+  self.waiters[#self.waiters + 1] = cb
+  if not self.job then
+    self:scan(function() end)
+  end
+end
+
+function E:stop()
+  local stopped = false
+  if self.scanner:isRunning() then stopped = self.scanner:stop() or stopped end
+  if self.toggle:isPending() then
+    self.toggle:finish(false, "stopped")
+    stopped = true
+  end
+  self:cancelRefresh()
+  if #self.waiters > 0 then self:fireWaiters(false, "stopped") end
+  return stopped
+end
+
+function E:setCharLevel(level)
+  return self.model:setCharLevel(level)
+end
+
+-- The connection dropped: the toggle state is unknown again, events may be
+-- missed until it is back.
+function E:disconnected()
+  self:stop()
+  self.toggle:reset()
+  self.autoArmed = self.config.autoInvmon and true or false
+  if self.model:isSeeded() then self.model:setUncertain("disconnected") end
+end
+
+function E:shutdown()
+  pcall(function() self:stop() end)
+  pcall(function() self.invmon:shutdown() end)
+  self:cancelRefresh()
+end
+
+---------------------------------------------------------------------------
+-- Status
+
+function E:status()
+  local m = self.model
+  local stale, why = self:isStale()
+  return {
+    seeded = m:isSeeded(),
+    age = self:age(),
+    counts = m:counts(),
+    invmon = self.toggle.state,
+    invmonPending = self.toggle:isPending(),
+    invmonSkipped = self.invmonSkipped,
+    eventsApplied = self.invmon.applied,
+    drifts = self.drifts,
+    lastDrift = self.lastDrift,
+    lastVerify = self.lastVerify,
+    uncertain = m.uncertain,
+    uncertainWhy = m.uncertainWhy,
+    needsRefresh = m.needsRefresh,
+    generation = m.generation,
+    gearGeneration = m.gearGeneration,
+    charLevel = m.charLevel,
+    stale = stale,
+    staleWhy = why,
+    job = self.job and self.job.kind or nil,
+    vault = (function() local n = 0 for _ in pairs(m.vault) do n = n + 1 end return n end)(),
+  }
+end
+
+return M
