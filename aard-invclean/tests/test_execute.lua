@@ -376,3 +376,37 @@ T.test("fixtures 06 and 07: the real sell and refusal lines drive a clean run", 
   c.eq({ result.records[2].status, result.records[2].keeper }, { "refused", "Master Weaponsmith Xena" })
   for _, cmd in ipairs(sent) do c.eq(string.find(cmd, "^drop") or string.find(cmd, "^sacrifice"), nil, cmd) end
 end)
+
+-- Fixture 14 (0.4.0 in Mudlet): `invclean clean` sold 8 items at Xena's. The
+-- first reply shares the prompt's line, the rest start on their own line.
+T.test("fixture 14: the real 8-item clean run is replayed line by line", function(c)
+  local f14 = T.fixture("14_clean_batch_sell.txt")
+  local items = {}
+  for name, lvl, id in string.gmatch(f14, "\n    ([^\n]-)  lvl (%d+)  id (%d+)") do
+    items[#items + 1] = { id = tonumber(id), name = name, level = tonumber(lvl), type = 5, flags = {} }
+  end
+  c.eq(#items, 8, "the confirmation screen lists 8 items")
+  local steps, byId = {}, {}
+  for _, it in ipairs(items) do
+    steps[#steps + 1] = { kind = "sell", target = actions.snapshot(it) }
+    byId[it.id] = it
+  end
+  local sent = {}
+  local ex = execute.new{ send = function(cmd) sent[#sent + 1] = cmd end,
+    timer = function(seconds, fn) if seconds < 1 then fn() end; return {} end, config = CONFIG }
+  local result
+  ex:run(steps, function(_, t) return { item = byId[t.id] } end, function(r) result = r end)
+  for _, l in ipairs(capturedReply("14_clean_batch_sell.txt", "sending 8 sell actions", "Sold 8 items")) do
+    ex:feed(l)
+  end
+  c.truthy(result, "the run finished")
+  c.eq(#sent, 8)
+  local gold = 0
+  for i, r in ipairs(result.records) do
+    c.eq({ sent[i], r.status }, { "sell " .. string.format("%.0f", items[i].id), "sold" })
+    gold = gold + r.gold
+  end
+  c.eq(gold, 95, "the summary's total")
+  local text = table.concat(execute.summary(result), "\n")
+  c.eq(string.match(f14, "Sold 8 items for 95 gold:[^\n]*\n[^%[]+"), text .. "\n", "summary matches the captured one")
+end)

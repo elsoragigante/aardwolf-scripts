@@ -14,7 +14,7 @@ A Mudlet (Lua) package for Aardwolf that helps clean up the inventory after a hu
 
 Every game command is sent one item at a time with the item's full object id: `sell <id>`, `keep <id>`, `drop <id>`, `sacrifice <id>`. Nothing is sent until you click a link or type a command; lists of more than one item ask for confirmation; everything is checked again against a fresh `invdata` first; any reply the package does not recognize stops it at once. `invclean clean` only ever sells. Marking only writes a local file. Owned items (`destroy`) are never touched.
 
-**Checked in Mudlet:** `keep <id>`, `sell <id>`, `drop <id>` + `sacrifice <id>` (0.3.0, fixtures 10-13). **Not yet run in Mudlet:** 0.4.0 itself (clean, marks, REFUSED, bulk dispose); see `docs/mudlet.md`.
+**Checked in Mudlet:** `keep <id>`, `sell <id>`, `drop <id>` + `sacrifice <id>` (0.3.0, fixtures 10-13). `invclean plan` and an 8-item `invclean clean` (0.4.0, fixture 14). **Not yet run in Mudlet:** a refusal, marks, bulk dispose, stop; see `docs/mudlet.md`.
 
 ## Commands (in Mudlet)
 

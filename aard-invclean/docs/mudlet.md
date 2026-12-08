@@ -115,7 +115,7 @@ Do these in order with your real inventory and stop at the first surprise; `invc
 
 - Everything above, in Mudlet, for this package.
 - A shop's "not interested" reply to `sell <id>`, and the reply to `sell <id>` outside a shop (the other by-id replies are confirmed: fixtures 10, 11, 13).
-- All of 0.4.0 in Mudlet (marks, clean, REFUSED, MARKED, bulk dispose).
+- 0.4.0 in Mudlet beyond the plan and one clean run (fixture 14, checklist steps 2-4): a refusal, marks, bulk dispose, stop.
 - The bare prompts left on screen during scans: `deleteLine()` on a bare prompt line seems not to remove it in Mudlet (fixtures 10, 11, 13 show them during scans, when the package tries to delete them). Not changed in 0.4.0: hiding them needs a look at how Mudlet delivers GA-terminated prompt lines to triggers.
 - The reply to `sell <id>` outside a shop and to `keep <id>` on a kept item (unknown: they stop the queue and are written to `unknown-replies.txt`).
 - Whether a channel or market line can arrive between a command and its prompt (it would stop the queue as an unrecognized reply: safe, but annoying in busy areas).

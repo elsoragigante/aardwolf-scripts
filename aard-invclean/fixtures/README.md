@@ -24,6 +24,7 @@ test needs one.
 | 12_manual_drop_crumble_and_rewarded_sac.txt | By hand: `drop lint` ("You drop ..." then "Some Bellybutton lint crumbles into dust."), a second `drop lint` ("You do not have that item."), `inv`, `drop suit`, `sac suit` rewarded: "The Foundation gives you 6 gold coins for a bright orange suit." |
 | 13_dispose_by_id_rewarded.txt | 0.3.0: plan with a `disposeNames` rule, `invclean dispose`, confirm: `drop 4001805058` then `sacrifice 4001805058`, rewarded ("... gives you 3 gold coins for ..."), which 0.3.0 did not know yet, so it stopped and warned; `look` shows the suit gone |
 | 11_sell_by_id.txt | 0.3.0 at Xena's: `invclean plan`, a `[sell]` click (the package sent `sell 4001790719`): "You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold." |
+| 14_clean_batch_sell.txt | 0.4.0 at Xena's: `invclean clean` (the confirmation screen: 7 GEAR + 1 REVIEW), a market INFO line while it waited, `[confirm]`, eight `sell <id>` replies (the first on the prompt's line), the summary (95 gold) and `verified` |
 
 ## Counts to test against
 
