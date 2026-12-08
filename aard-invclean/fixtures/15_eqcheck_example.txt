@@ -1,0 +1,10 @@
+eqcheck
+Upgrades (0)
+  none
+Empty slots
+  medal2, medal3, medal4: nothing you carry fits (from compare medal1)
+  second (from compare wielded):
+      a long sword (lvl 8) (24)  4002259091
+      a long sword (lvl 10) (24) x2  4001808540, 4002362004
+Not checked: above (no compare table). Type 'eqcheck deep' to look them up with invdetails.
+Scores use your compare settings (compare set all).

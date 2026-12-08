@@ -8,7 +8,9 @@
 -- details : the parsed invdetails for it (invclean.invdetails) or nil
 -- rules   : invclean.rules table (invclean.rules.defaults() when nil)
 -- ctx     : optional { needed = bool (default: needsDetails(item, rules)),
---                     marks = { ["<id>"] = entry } (invclean.marks entries) }
+--                     marks = { ["<id>"] = entry } (invclean.marks entries),
+--                     candidates = { ["<id>"] = c } (invclean.gear info.byId:
+--                       what aard-inveq calls an upgrade or empty-slot candidate) }
 -- verdict : { category, reason, auto = true (automatic dispose mark),
 --             manual = true (a stored user/refused-by mark), keeper, time }
 --
@@ -21,6 +23,8 @@
 --   6  needed details but have none             -> UNKNOWN    "no details"
 --   7  type in consumableTypes                  -> CONSUMABLE (never sold, marked or disposed)
 --   8  a stored manual dispose mark             -> MARKED     "user" / "refused by <keeper>"
+--   8b aard-inveq names the id (0.5.0)          -> GEAR-CANDIDATE "upgrade for body (+25)" /
+--                                                  "fills empty second"
 --   9  details flag "nosell"                    -> MARKED     "nosell"   (auto)
 --   10 details value 0                          -> MARKED     "value 0"  (auto)
 --   11 name in sellNames                        -> SELL       "sellNames 'x'"
@@ -32,12 +36,18 @@
 -- Consumables come before every mark (the Academy potions carry nosell and
 -- must stay CONSUMABLE); nosell / value 0 come before sellNames (such an item
 -- can never be sold, so no sell attempt is planned).
+-- GEAR-CANDIDATE (0.5.0) comes right after the manual mark: an explicit
+-- "mark for disposal" still wins, but no automatic mark, name rule, refusal
+-- or gearPolicy can turn an item inveq wants into something clean sells or
+-- dispose takes. It does not depend on gearTypes: whatever inveq lists is
+-- wearable gear.
 local itemdata = require("invclean.itemdata")
 local rulesmod = require("invclean.rules")
+local gear = require("invclean.gear")
 
 local M = {}
 
-M.CATEGORIES = { "SELL", "GEAR", "REVIEW", "REFUSED", "UNKNOWN", "MARKED", "OWNED",
+M.CATEGORIES = { "SELL", "GEAR-CANDIDATE", "GEAR", "REVIEW", "REFUSED", "UNKNOWN", "MARKED", "OWNED",
   "CONSUMABLE", "PROTECTED", "KEPT" }
 
 local function has(list, n)
@@ -101,6 +111,10 @@ function M.classify(item, details, rules, ctx)
   local mark = ctx.marks and ctx.marks[string.format("%.0f", item.id or 0)]
   if mark and mark.kind == "dispose" and isManual(mark.reason) then
     return result("MARKED", mark.reason, { manual = true, keeper = mark.keeper, time = mark.time })
+  end
+  local cand = ctx.candidates and ctx.candidates[string.format("%.0f", item.id or 0)]
+  if cand then
+    return result("GEAR-CANDIDATE", gear.describe(cand), { candidate = cand })
   end
   if flag(details, "nosell") then return result("MARKED", "nosell", { auto = true }) end
   if details and details.value == 0 then return result("MARKED", "value 0", { auto = true }) end

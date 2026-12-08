@@ -38,6 +38,21 @@ M.actionTimeout = 3
 M.cleanGear = true
 M.cleanReview = true
 
+-- aard-inveq (0.5.0, optional). `invclean plan` and `invclean clean` first
+-- ask inveq.api.getCandidates which carried items are upgrades or fit an
+-- empty slot (GEAR-CANDIDATE), waiting at most this many seconds. Nothing
+-- of invclean's own is sent while waiting.
+M.inveqTimeoutSec = 30
+
+-- true: `invclean clean` never offers GEAR-CANDIDATE items (they are listed
+-- as excluded on the confirmation screen). false: offered like GEAR.
+M.cleanSkipCandidates = true
+
+-- > 0: `invclean clean` leaves out GEAR items at most this many levels
+-- above the character's level (GMCP), e.g. gear you will wear soon.
+-- 0: off.
+M.gearLevelMargin = 0
+
 -- Name of the installed Mudlet package (config.lua `mpackage`).
 M.packageName = "aard-invclean"
 
@@ -46,6 +61,7 @@ M.TYPES = {
   timeout = "number", sendDelay = "number", promptPattern = "string",
   keyWarnDays = "number", deepDelayMs = "number", deepMax = "number",
   actionDelayMs = "number", cleanGear = "boolean", cleanReview = "boolean",
+  inveqTimeoutSec = "number", cleanSkipCandidates = "boolean", gearLevelMargin = "number",
 }
 
 -- Copy known keys of `overrides` into `cfg`. Returns a list of warnings for

@@ -7,7 +7,7 @@
 local M = {}
 
 M.PACKAGE = "aard-invclean"
-M.VERSION = "0.4.0"
+M.VERSION = "0.5.0"
 M.AUTHOR = "elsoragigante"
 M.DESCRIPTION = "Aardwolf: inventory cleanup loop: plan, keep, clean (sell only) at a shop, mark what shops refuse, dispose of marked items; every command by object id, confirmed and re-checked (0.4.0)."
 

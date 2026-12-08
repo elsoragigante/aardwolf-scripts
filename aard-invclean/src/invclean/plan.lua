@@ -8,7 +8,11 @@
 --       opts = { rules, lookup = function(item) -> details or nil,
 --                level = character level or nil, deepNotes = { "...", ... },
 --                marks = { ["<id>"] = entry } (invclean.marks), now = seconds,
---                cleanGear = bool, cleanReview = bool }
+--                cleanGear = bool, cleanReview = bool,
+--                inveq = invclean.gear info (0.5.0): when available, its
+--                  candidates make GEAR-CANDIDATE and the plan shows that
+--                  section; otherwise the plan is 0.4.0's,
+--                cleanSkipCandidates = bool, gearLevelMargin = n }
 --   plan.build(model, { all = bool, links = bool, only = { "REFUSED", ... } })
 --       -> colored lines (invclean.report style). With links, segments carry
 --       `link`:
@@ -50,6 +54,7 @@ end
 -- Sections in plan order. `summary` sections print one line unless `all`.
 M.SECTIONS = {
   { cat = "SELL", title = "SELL" },
+  { cat = "GEAR-CANDIDATE", title = "GEAR - inveq upgrade / empty-slot candidates", inveq = true },
   { cat = "GEAR", title = "GEAR (compare with eqcheck first)" },
   { cat = "REVIEW", title = "REVIEW" },
   { cat = "REFUSED", title = "REFUSED (a shop was not interested; another may buy)" },
@@ -86,6 +91,10 @@ local function entryFor(cat, item, details, verdict, opts)
     e.value = details and details.value
   elseif cat == "OWNED" then
     e.owner = details and details.owner
+  elseif cat == "GEAR-CANDIDATE" then
+    e.level = item.level
+    e.score = verdict.candidate and verdict.candidate.score or (details and details.score)
+    e.above = (opts.level ~= nil and item.level ~= nil and item.level > opts.level) or nil
   elseif cat == "GEAR" then
     e.wearloc = details and details.wearloc
     e.level = item.level
@@ -115,10 +124,13 @@ function M.model(scan, opts)
   opts = opts or {}
   local rules = opts.rules or rulesmod.defaults()
   local lookup = opts.lookup or function() return nil end
-  local ctx = { rules = rules, lookup = lookup, marks = opts.marks }
+  local inveq = opts.inveq
+  if type(inveq) ~= "table" or not inveq.available then inveq = nil end
+  local ctx = { rules = rules, lookup = lookup, marks = opts.marks, candidates = inveq and inveq.byId }
   local model = { status = scan and scan.status, sections = {}, counts = {}, errors = {},
     notes = {}, bags = { count = 0, groups = {} }, keys = 0, level = opts.level,
-    index = {}, batch = { clean = 0, dispose = 0, markall = 0 } }
+    index = {}, batch = { clean = 0, dispose = 0, markall = 0 },
+    inveq = inveq and { unchecked = inveq.unchecked or {}, count = inveq.count } or nil }
   local index = {}
   for _, cat in ipairs(classify.CATEGORIES) do
     model.sections[cat] = {}
@@ -148,7 +160,9 @@ function M.model(scan, opts)
     end
     model.counts[cat] = model.counts[cat] + 1
   end
-  local bopts = { cleanGear = opts.cleanGear, cleanReview = opts.cleanReview }
+  local bopts = { cleanGear = opts.cleanGear, cleanReview = opts.cleanReview,
+    cleanSkipCandidates = opts.cleanSkipCandidates, gearLevelMargin = opts.gearLevelMargin,
+    level = opts.level }
   for batch in pairs(model.batch) do
     model.batch[batch] = #actions.candidates(batch, scan, ctx, bopts)
   end
@@ -188,6 +202,11 @@ local function entryLine(cat, e)
     add("  (" .. e.reason .. ")")
   elseif cat == "OWNED" then
     add("  owner " .. tostring(e.owner))
+  elseif cat == "GEAR-CANDIDATE" then
+    add("  lvl " .. tostring(e.level))
+    add("  score " .. (e.score and tostring(e.score) or "?"))
+    add("  " .. tostring(e.reason), C.value)
+    if e.above then add("  (above your level)", C.warn) end
   elseif cat == "GEAR" then
     add("  " .. (e.wearloc or "?"))
     add("  lvl " .. tostring(e.level))
@@ -206,7 +225,7 @@ end
 -- Per-item links, only where check() allows them. A link acts on ONE item:
 -- the entry's first id.
 M.LINK_KINDS = {
-  SELL = { "keep", "mark" }, GEAR = { "keep", "mark" }, REVIEW = { "keep", "mark" },
+  SELL = { "keep", "mark" }, ["GEAR-CANDIDATE"] = { "keep", "mark" }, GEAR = { "keep", "mark" }, REVIEW = { "keep", "mark" },
   REFUSED = { "keep", "mark" }, UNKNOWN = { "keep", "mark" },
   MARKED = { "unmark", "keep" },
 }
@@ -233,6 +252,7 @@ local function shortName(e)
 end
 
 local function addSection(add, model, s, opts)
+  if s.inveq and not model.inveq then return end
   local list = model.sections[s.cat] or {}
   local header = s.title .. " (" .. (model.counts[s.cat] or 0) .. ")"
   if s.summary and not opts.all then
@@ -259,6 +279,9 @@ local function addSection(add, model, s, opts)
     local line = entryLine(s.cat, e)
     if opts.links then addLinks(line, s.cat, e) end
     add(line)
+  end
+  if s.inveq and #model.inveq.unchecked > 0 then
+    add({ seg("  inveq could not check: " .. table.concat(model.inveq.unchecked, ", "), C.warn) })
   end
 end
 
@@ -296,7 +319,9 @@ function M.build(model, opts)
   for _, e in ipairs(model.errors) do add({ seg("error: " .. e, C.warn) }) end
   local parts = {}
   for _, s in ipairs(M.SECTIONS) do
-    parts[#parts + 1] = s.cat .. " " .. (model.counts[s.cat] or 0)
+    if model.inveq or not s.inveq then
+      parts[#parts + 1] = s.cat .. " " .. (model.counts[s.cat] or 0)
+    end
   end
   add({ seg("Totals: " .. table.concat(parts, ", "), C.title) })
   add({ seg("Read-only: the plan sent nothing but invdata/keyring/invdetails. "

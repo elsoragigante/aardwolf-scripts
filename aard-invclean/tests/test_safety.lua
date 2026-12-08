@@ -216,3 +216,89 @@ T.test("source: no mutating command text is written anywhere but actions.build",
   local build = body(src("src/invclean/actions.lua"), "function M.build(kind, id)")
   c.truthy(string.find(build, 'local cmd = kind .. " " .. s', 1, true), "the one place a command is joined")
 end)
+
+---------------------------------------------------------------------------
+-- 0.5.0: aard-inveq present. Its reads (wearable, eqdata, compare, invdata)
+-- are sent by inveq itself; invclean's own sends stay the eight forms.
+
+local IW = require("inveqworld")
+
+T.test("with aard-inveq: invclean still sends only the eight forms, and none of inveq's reads", function(c)
+  local api = IW.stubApi("ok")
+  local fm = IW.fresh("safety-sends", { api = api })
+  for _, cmd in ipairs({ "invclean plan", "invclean clean", "invclean confirm", "invclean plan all",
+    "invclean clean", "invclean cancel", "invclean keep 4002259091", "invclean mark 4001808540" }) do
+    fm:input(cmd)
+    fm:run()
+  end
+  c.eq(api.calls, 4, "plan, clean, plan all, clean asked inveq; confirm/cancel/keep/mark did not")
+  allowedOnly(c, fm.sent, "invclean with inveq", false)
+  for _, cmd in ipairs(fm.sent) do
+    c.truthy(cmd ~= "eqdata" and cmd ~= "wearable" and not string.find(cmd, "^compare"), "not an inveq read: " .. cmd)
+  end
+end)
+
+T.test("a GEAR-CANDIDATE id never reaches the sell command builder (clean, stale link, crafted call, tampered list)", function(c)
+  local fm, world = IW.fresh("safety-candidate", { api = IW.stubApi("ok") })
+  local A = fm.env.package.loaded["invclean.actions"]
+  local built = {}
+  local orig = A.build
+  A.build = function(kind, id)
+    built[#built + 1] = tostring(kind) .. " " .. tostring(A.idString(id))
+    return orig(kind, id)
+  end
+  local function soldSword()
+    for _, b in ipairs(built) do
+      for _, id in ipairs(IW.SWORDS) do
+        if b == "sell " .. string.format("%.0f", id) then return b end
+      end
+    end
+    return nil
+  end
+  local sword = string.format("%.0f", IW.SWORDS[1])
+  fm:input("invclean plan")
+  fm:run()
+  -- A crafted or stale per-item sell link (the plan prints none for sell).
+  fm.env.invclean.click("sell", sword)
+  fm:run()
+  c.truthy(IW.has(fm, "aard-inveq says it may be an upgrade"), "refused with the reason")
+  -- Typed sell names it.
+  fm:input("invclean sell " .. sword)
+  fm:run()
+  -- clean + confirm: excluded.
+  fm:input("invclean clean")
+  fm:run()
+  -- Tamper with the pending list: push a sword in before confirming.
+  local p = fm.env.invclean.pending
+  c.truthy(p, "a clean list is pending")
+  local row
+  for _, item in ipairs(fm.env.invclean.lastScan.inventory) do
+    if string.format("%.0f", item.id) == sword then row = item end
+  end
+  p.targets[#p.targets + 1] = { id = row.id, name = row.name, level = row.level, type = row.type, category = "GEAR" }
+  fm:input("invclean confirm")
+  fm:run()
+  c.truthy(IW.has(fm, "the clean list is no longer valid, nothing was sent:"), "the tampered batch is cancelled")
+  -- A clean confirmed normally sells the rest, never a sword.
+  fm:input("invclean clean")
+  fm:run()
+  fm:input("invclean confirm")
+  fm:run()
+  c.eq(soldSword(), nil, "never built: " .. tostring(soldSword()))
+  for _, cmd in ipairs(fm.sent) do
+    for _, id in ipairs(IW.SWORDS) do c.truthy(cmd ~= "sell " .. string.format("%.0f", id), cmd) end
+  end
+  for _, id in ipairs(IW.SWORDS) do c.eq(world.has(id), true) end
+  c.truthy(#IW.mutating(fm) > 0, "the rest was sold")
+  -- Explicit user actions stay allowed: keep by id, mark for disposal.
+  fm:input("invclean keep " .. sword)
+  fm:run()
+  local kept = false
+  for _, cmd in ipairs(fm.sent) do if cmd == "keep " .. sword then kept = true end end
+  c.truthy(kept, "typed keep is sent")
+  c.eq(world.rows[#world.rows - 2], sword .. ",K,a long sword,8,5,0,-1,-1", "and kept")
+  local other = string.format("%.0f", IW.SWORDS[2])
+  fm:input("invclean mark " .. other)
+  fm:run()
+  c.truthy(IW.has(fm, "marked for disposal: a long sword (id " .. other .. ")"), "mark allowed")
+end)

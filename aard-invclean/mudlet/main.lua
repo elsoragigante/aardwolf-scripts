@@ -15,6 +15,11 @@
 -- clean/dispose/confirm/keep act, and each re-checks against a fresh invdata.
 -- mark/unmark change only marks.lua and send nothing.
 --
+-- aard-inveq (0.5.0, optional): `invclean plan` and `invclean clean` first
+-- call inveq.api.getCandidates (aard-inveq's docs/api.md) through pcall, and
+-- start their own scan only after it answered or timed out. Those reads are
+-- inveq's, sent by inveq; nothing of invclean's goes out while it waits.
+--
 -- Everything created here is recorded in the global table `invclean` and
 -- removed by invclean.teardown(), which runs:
 --   * before this script runs again (profile reload, editing the script), and
@@ -54,6 +59,7 @@ local actions = require("invclean.actions")
 local execute = require("invclean.execute")
 local actionlog = require("invclean.actionlog")
 local marksmod = require("invclean.marks")
+local gear = require("invclean.gear")
 
 local HANDLER_USER = "invclean"
 
@@ -71,6 +77,8 @@ invclean = {
   linkIndex = {},     -- "<id>" -> snapshot of every item a printed link may name
   actionActive = false,
   refusedSends = {},
+  gearWait = nil,     -- set while waiting for aard-inveq's answer
+  gearInfo = nil,     -- aard-inveq's last answer when it was available
 }
 
 -- Optional settings file, outside the package folder so it survives upgrades:
@@ -359,17 +367,79 @@ local function saveMarks()
   if not ok then sayLater("could not save " .. invclean.marksPath() .. ": " .. tostring(err)) end
 end
 
--- What classification and the action checks need, read now.
+-- What classification and the action checks need, read now. The ids
+-- aard-inveq named in its last available answer stay GEAR-CANDIDATE (an id
+-- is one object, so an old answer can only protect, never expose).
 local function ctxFor(rules)
   local c = getCache()
   return { rules = rules, marks = getMarks().entries,
-    lookup = function(item) return c:get(item) end }
+    lookup = function(item) return c:get(item) end,
+    candidates = invclean.gearInfo and invclean.gearInfo.byId or nil }
 end
 
 -- What `clean` takes besides SELL and REFUSED.
-local function cleanOpts()
+local function cleanOpts(info)
   return { cleanGear = config.cleanGear ~= false, cleanReview = config.cleanReview ~= false,
-    level = charLevel() }
+    level = charLevel(), cleanSkipCandidates = config.cleanSkipCandidates ~= false,
+    gearLevelMargin = tonumber(config.gearLevelMargin) or 0, inveq = info }
+end
+
+-- aard-inveq's public API table (the `inveq` global), or nil. Never throws.
+local function inveqApi()
+  local ok, a = pcall(function()
+    if type(inveq) ~= "table" then return nil end
+    return inveq.api
+  end)
+  if ok then return a end
+  return nil
+end
+
+-- Why no scan of ours may start now, or nil: we wait for aard-inveq, or
+-- aard-inveq is reading the game's replies itself (replies would mix).
+local function blocked()
+  if invclean.gearWait then return "waiting for aard-inveq (invclean stop aborts)" end
+  if gear.inveqBusy(inveqApi()) then
+    return "aard-inveq is scanning (eqcheck, a lookup or a recording); try again when it is done"
+  end
+  return nil
+end
+
+-- Ask aard-inveq which gear is an upgrade, then fn(info, async). Strictly
+-- one after the other: fn starts our scan only after the answer (or the
+-- timeout). When aard-inveq is absent, wrong or fails: one line, info
+-- unavailable, and fn behaves as 0.4.0.
+local function withInveq(fn)
+  local api = inveqApi()
+  local token = {}
+  local sync = true
+  invclean.gearWait = token
+  if api ~= nil then say("asking aard-inveq which gear is an upgrade (invclean sends nothing meanwhile)") end
+  token.handle = gear.inveqCandidates({
+    api = api,
+    timeout = tonumber(config.inveqTimeoutSec) or 30,
+    timer = function(seconds, f) return tempTimer(seconds, f) end,
+    cancelTimer = function(id) killTimer(id) end,
+  }, function(info)
+    if not invclean or invclean.gearWait ~= token then return end
+    invclean.gearWait = nil
+    invclean.lastInveq = info
+    invclean.gearInfo = info.available and info or nil
+    if not info.available then
+      local out = sync and say or sayLater
+      out(gear.unavailableLine(info.reason))
+    end
+    fn(info, not sync)
+  end)
+  sync = false
+end
+
+-- Cancel a wait for aard-inveq (its late answer is ignored). True if one ran.
+local function cancelInveqWait()
+  local w = invclean.gearWait
+  if not w then return false end
+  invclean.gearWait = nil
+  if w.handle then pcall(w.handle.cancel) end
+  return true
 end
 
 -- The rules without creating files or printing (pending-batch checks).
@@ -420,6 +490,13 @@ local function scanThen(startText, fn, opts)
     if opts.onFail then opts.onFail() end
     return
   end
+  local why = blocked()
+  if why then
+    local out = opts.later and sayLater or say
+    out(why .. "; nothing sent")
+    if opts.onFail then opts.onFail() end
+    return
+  end
   local ok, why = invclean.scanner:scan(function(result)
     invclean.lastScan = result
     if result.status == "stopped" then
@@ -456,33 +533,49 @@ function invclean.deep()
   end)
 end
 
+-- Before asking aard-inveq: what would stop our scan anyway.
+local function preflight()
+  if invclean.executor:isRunning() then
+    return "actions are running (invclean stop aborts); nothing else is sent meanwhile"
+  end
+  if invclean.scanner:isRunning() then return "a scan is already running" end
+  return blocked()
+end
+
 function invclean.plan(all)
+  local b = preflight()
+  if b then return say(b) end
   local rules, msgs = loadRules()
   invclean.lastRules = rules
   for _, m in ipairs(msgs) do say(m) end
-  scanThen("planning (read-only): reading inventory, keyring, containers and invdetails",
-    function(result)
-      runDeep(result, rules, function(_, _, notes)
-        refreshMarks(result, rules)
-        local c = getCache()
-        local co = cleanOpts()
-        local model = plan.model(result, {
-          rules = rules,
-          lookup = function(item) return c:get(item) end,
-          level = co.level,
-          deepNotes = notes,
-          marks = getMarks().entries,
-          now = clock(),
-          cleanGear = co.cleanGear,
-          cleanReview = co.cleanReview,
-        })
-        invclean.lastPlan = model
-        rememberLinks(model)
-        local lines = plan.build(model, { all = all, links = true })
-        invclean.lastReport = lines
-        sayLater(lines)
-      end)
-    end)
+  withInveq(function(info, async)
+    scanThen("planning (read-only): reading inventory, keyring, containers and invdetails",
+      function(result)
+        runDeep(result, rules, function(_, _, notes)
+          refreshMarks(result, rules)
+          local c = getCache()
+          local co = cleanOpts(info)
+          local model = plan.model(result, {
+            rules = rules,
+            lookup = function(item) return c:get(item) end,
+            level = co.level,
+            deepNotes = notes,
+            marks = getMarks().entries,
+            now = clock(),
+            cleanGear = co.cleanGear,
+            cleanReview = co.cleanReview,
+            inveq = info,
+            cleanSkipCandidates = co.cleanSkipCandidates,
+            gearLevelMargin = co.gearLevelMargin,
+          })
+          invclean.lastPlan = model
+          rememberLinks(model)
+          local lines = plan.build(model, { all = all, links = true })
+          invclean.lastReport = lines
+          sayLater(lines)
+        end)
+      end, { later = async })
+  end)
 end
 
 function invclean.rulesInfo()
@@ -524,7 +617,7 @@ end
 local function busy()
   if invclean.executor:isRunning() then return "actions are running (invclean stop aborts)" end
   if invclean.scanner:isRunning() then return "a scan is already running" end
-  return nil
+  return blocked()
 end
 
 local function beginActions(label)
@@ -663,16 +756,20 @@ function invclean.prepare(batch)
   invclean.pending = nil
   local rules, msgs = loadRules()
   for _, m in ipairs(msgs) do say(m) end
-  scanThen("reading the inventory for " .. batch .. " (read-only)", function(result)
-    runDeep(result, rules, function(_, _, notes)
-      for _, n in ipairs(notes) do sayLater("note: " .. n) end
-      refreshMarks(result, rules)
-      local p, why = actions.prepare(batch, result, ctxFor(rules), clock(), cleanOpts())
-      if not p then return sayLater(why .. ". Nothing sent.") end
-      invclean.pending = p
-      sayLater(actions.confirmLines(p))
-    end)
-  end, { skipPending = true })
+  local function go(info, async)
+    scanThen("reading the inventory for " .. batch .. " (read-only)", function(result)
+      runDeep(result, rules, function(_, _, notes)
+        for _, n in ipairs(notes) do sayLater("note: " .. n) end
+        refreshMarks(result, rules)
+        local p, why = actions.prepare(batch, result, ctxFor(rules), clock(), cleanOpts(info))
+        if not p then return sayLater(why .. ". Nothing sent.") end
+        invclean.pending = p
+        sayLater(actions.confirmLines(p))
+      end)
+    end, { skipPending = true, later = async })
+  end
+  -- Only clean sells gear: it asks aard-inveq first.
+  if batch == "clean" then withInveq(go) else go(nil, false) end
 end
 
 function invclean.cancel()
@@ -698,7 +795,8 @@ function invclean.confirm()
   beginActions("batch " .. p.kind .. " (" .. #p.targets .. ")")
   scanThen(string.format("checking the %d item%s against a fresh invdata", #p.targets,
     #p.targets == 1 and "" or "s"), function(result)
-    local ctx = ctxFor(rules)
+    -- The batch's own inveq list and exclusions: nothing excluded sneaks in.
+    local ctx = actions.pendingCtx(p, ctxFor(rules))
     local good, why = actions.checkPending(p, result, ctx, clock())
     if not good then
       for _, r in ipairs(why) do logAction("INVALID", r) end
@@ -757,6 +855,8 @@ function invclean.start()
   if invclean.executor:isRunning() then
     return say("actions are running (invclean stop aborts); nothing else is sent meanwhile")
   end
+  local why = blocked()
+  if why then return say(why .. "; nothing sent") end
   local ok, why = invclean.scanner:scan(function(result)
     invclean.lastScan = result
     if result.status == "stopped" then
@@ -819,6 +919,10 @@ function invclean.command(args)
       any = true
       say("pending batch cancelled")
     end
+    if cancelInveqWait() then
+      any = true
+      say("stopped waiting for aard-inveq (its own scan finishes by itself; inveq stop stops it)")
+    end
     if invclean.scanner:stop() then any = true end
     if invclean.executor:stop() then any = true end
     if not any then say("nothing to stop") end
@@ -838,6 +942,8 @@ end
 function invclean.teardown()
   local self = invclean
   if not self then return end
+  pcall(function() if self.gearWait and self.gearWait.handle then self.gearWait.handle.cancel() end end)
+  self.gearWait = nil
   pcall(function() self.executor:shutdown() end)
   pcall(function() self.scanner:shutdown() end)
   if self.outputTimer then pcall(killTimer, self.outputTimer) end

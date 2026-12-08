@@ -204,7 +204,11 @@ T.test("clean: confirmation screen with the gear reminder; cancel; confirm with 
     .. "    a businesslike skirt  lvl 22  id 4100000013  score 10  (above your level)  list value 22\n"
     .. "  REVIEW (1)\n    a silver ring  lvl 12  id 4100000029  list value 50\n"
     .. "Count: 4. Total list value: 97 gold (from invdetails; NOT the shop price, shops pay less).\n"
-    .. "Gear is included: run eqcheck and keep your upgrades first.\n"), out(fm))
+    -- 0.5.0: aard-inveq is not installed here, so the reminder is the prominent one.
+    .. "!! aard-inveq not available (not installed): the gear in this list was NOT checked for upgrades. !!\n"
+    .. "!! Gear is included: run eqcheck and keep your upgrades first. !!\n"), out(fm))
+  c.truthy(has(fm, "[invclean] aard-inveq not available (not installed): gear was not checked for upgrades\n"
+    .. "[invclean] reading the inventory for clean (read-only)\n"), "one warning line before the scan")
   fm:click(link(fm, "[cancel]"))
   c.truthy(has(fm, "clean cancelled; nothing was sent"))
   fm:input("invclean confirm")

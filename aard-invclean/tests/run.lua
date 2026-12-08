@@ -31,6 +31,7 @@ local files = {
   "test_glue",
   "test_deep",
   "test_actions_glue",
+  "test_inveq",
 
   "test_build",
 }
