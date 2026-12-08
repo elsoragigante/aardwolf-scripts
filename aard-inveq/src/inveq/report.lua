@@ -1,4 +1,10 @@
--- inveq.report: plain-text lines for the console. Lua 5.1, no Mudlet APIs.
+-- inveq.report: text for the console. Lua 5.1, no Mudlet APIs.
+--   summary(scanResult)  -> plain lines (inveq scan)
+--   build(analysis, scanResult, deepResult, config) -> colored lines (eqcheck)
+--   plain(lines)         -> the colored lines as plain strings
+local colors = require("inveq.colors")
+local analyzeMod = require("inveq.analyze")
+
 local M = {}
 
 local function pad(s, n)
@@ -51,14 +57,195 @@ function M.summary(result)
   return out
 end
 
+---------------------------------------------------------------------------
+-- eqcheck report.
+--
+-- A line is an array of segments: { text = "...", color = "green" } or a link
+-- { text = "[wear]", color = "cyan", link = "wear 123", hint = "..." }. The
+-- glue prints segments with Mudlet's fg()/echo() and echoLink(); a link only
+-- sends its command when clicked. Colors are Mudlet color_table names.
+
+M.COLORS = {
+  title = "white", slot = "cyan", worn = "grey", item = "green", score = "grey",
+  gain = "yellow", id = "dim_grey", note = "grey", warn = "red", link = "cyan",
+}
+
+M.FOOTER = "Scores use your compare settings (compare set all)."
+
+local C = M.COLORS
+
+local function seg(text, color) return { text = text, color = color } end
+
+local function plural(n, word)
+  return n .. " " .. word .. (n == 1 and "" or "s")
+end
+
+-- Full, color-stripped names by object id, from eqdata and invdata.
+function M.nameIndex(scanResult)
+  local names = {}
+  for _, key in ipairs({ "eqdata", "invdata" }) do
+    local t = scanResult and scanResult[key]
+    for _, item in ipairs((t and t.items) or {}) do
+      names[item.id] = item.name or colors.strip(item.rawName or "")
+    end
+  end
+  return names
+end
+
+local function nameOf(names, item)
+  local n = names[item.id]
+  if n == nil or n == "" then n = item.name or "?" end
+  return n
+end
+
+-- The command a [wear] link sends: `wear <id>`, plus the slot keyword when
+-- the slot shares its wear flag with another slot.
+function M.wearCommand(upgrade)
+  if upgrade.paired then return "wear " .. upgrade.item.id .. " " .. upgrade.slot end
+  return "wear " .. upgrade.item.id
+end
+
+local function itemSegs(line, names, item, opts)
+  opts = opts or {}
+  line[#line + 1] = seg(nameOf(names, item), C.item)
+  line[#line + 1] = seg(" (" .. tostring(item.score) .. ")", C.score)
+  if opts.showLevel and item.level then
+    line[#line + 1] = seg(" (lvl " .. item.level .. ")", C.note)
+  end
+  for _, w in ipairs(item.warnings or {}) do
+    line[#line + 1] = seg(" !" .. w, C.warn)
+  end
+  line[#line + 1] = seg("  " .. tostring(item.id), C.id)
+end
+
+local function joinSlots(list) return table.concat(list, ", ") end
+
+function M.build(analysis, scanResult, deepResult, config)
+  config = config or {}
+  local names = M.nameIndex(scanResult)
+  local lines = {}
+  local function add(line) lines[#lines + 1] = line end
+
+  local upgrades = analysis.upgrades or {}
+  local empties = analysis.empties or {}
+  local fills = 0
+  for _, e in ipairs(empties) do fills = fills + #e.candidates end
+  if deepResult then
+    for _, f in ipairs(deepResult.found or {}) do fills = fills + #f.items end
+  end
+
+  add({ seg("eqcheck", C.title) })
+
+  if #upgrades == 0 and fills == 0 then
+    add({ seg("No upgrades: nothing you carry beats what you wear or fits an empty slot.", C.title) })
+  else
+    -- Upgrades.
+    add({ seg("Upgrades (" .. #upgrades .. ")", C.title) })
+    if #upgrades == 0 then add({ seg("  none", C.note) }) end
+    for _, u in ipairs(upgrades) do
+      local line = { seg("  " .. string.format("%-8s", u.slot) .. " ", C.slot),
+        seg(nameOf(names, u.worn), C.worn), seg(" (" .. u.worn.score .. ")", C.score),
+        seg(" -> ", C.note) }
+      line[#line + 1] = seg(nameOf(names, u.item), C.item)
+      line[#line + 1] = seg(" (" .. u.item.score .. ")", C.score)
+      line[#line + 1] = seg("  +" .. u.gain, C.gain)
+      line[#line + 1] = seg("  " .. tostring(u.item.id), C.id)
+      if config.links then
+        local cmd = M.wearCommand(u)
+        line[#line + 1] = seg("  ", C.note)
+        line[#line + 1] = { text = "[wear]", color = C.link, link = cmd,
+          hint = "Click to send: " .. cmd }
+      end
+      add(line)
+    end
+
+    -- Empty slots.
+    if #empties > 0 or (deepResult and #(deepResult.found or {}) > 0) then
+      add({ seg("Empty slots", C.title) })
+    end
+    for _, e in ipairs(empties) do
+      if #e.candidates == 0 then
+        add({ seg("  " .. joinSlots(e.slots), C.slot),
+          seg(": nothing you carry fits (from compare " .. e.from .. ")", C.note) })
+      else
+        add({ seg("  " .. joinSlots(e.slots), C.slot),
+          seg(" (from compare " .. e.from .. "):", C.note) })
+        for _, item in ipairs(e.candidates) do
+          local line = { seg("      ", C.note) }
+          itemSegs(line, names, item)
+          add(line)
+        end
+      end
+    end
+    if deepResult then
+      local unknownLevel = deepResult.level == nil
+      for _, f in ipairs(deepResult.found or {}) do
+        if #f.items == 0 then
+          add({ seg("  " .. joinSlots(f.slots), C.slot),
+            seg(": nothing you carry fits (invdetails)", C.note) })
+        else
+          add({ seg("  " .. joinSlots(f.slots), C.slot), seg(" (from invdetails):", C.note) })
+          for _, item in ipairs(f.items) do
+            local line = { seg("      ", C.note) }
+            itemSegs(line, names, item, { showLevel = unknownLevel })
+            add(line)
+          end
+        end
+      end
+    end
+  end
+
+  -- Deep lookup summary.
+  if deepResult then
+    local text = string.format("eqcheck deep: %s, %d of %s looked up (%d from cache)",
+      tostring(deepResult.status), deepResult.done or 0,
+      plural(deepResult.total or 0, "item"), deepResult.fromCache or 0)
+    if deepResult.level then
+      text = text .. string.format(", level %d: %s above it skipped",
+        deepResult.level, plural(deepResult.tooHigh or 0, "item"))
+    else
+      text = text .. ", level unknown: not filtered"
+    end
+    add({ seg(text, C.note) })
+    for _, e in ipairs(deepResult.errors or {}) do add({ seg("error: " .. e, C.warn) }) end
+  else
+    local unchecked = analyzeMod.uncheckedSlots(analysis)
+    if #unchecked > 0 then
+      add({ seg("Not checked: " .. joinSlots(unchecked)
+        .. " (no compare table). Type 'eqcheck deep' to look them up with invdetails.", C.note) })
+    end
+  end
+
+  for _, e in ipairs((scanResult and scanResult.errors) or {}) do
+    add({ seg("scan error: " .. e, C.warn) })
+  end
+  add({ seg(M.FOOTER, C.note) })
+  return lines
+end
+
+-- Colored lines -> plain strings (for tests and logs).
+function M.plain(lines)
+  local out = {}
+  for i, line in ipairs(lines) do
+    local parts = {}
+    for _, s in ipairs(line) do parts[#parts + 1] = s.text end
+    out[i] = table.concat(parts)
+  end
+  return out
+end
+
 M.HELP = {
   "inveq commands:",
+  "  eqcheck               scan, then list upgrades and what fits empty slots",
+  "  eqcheck deep          the same, plus invdetails lookups for slots no compare covers",
+  "  inveq level           the character level eqcheck deep filters by, and its source",
   "  inveq scan            compare every occupied slot (wearable, eqdata, compares, invdata)",
   "  inveq scan refresh    the same, re-reading the wearable table",
-  "  inveq stop            abort a running scan or recording",
+  "  inveq stop            abort a running scan, eqcheck or recording",
   "  inveq debug on|off    show captured lines instead of hiding them",
   "  inveq record <cmd>    send <cmd> and save its raw output to a file",
   "  inveq help            this list",
+  "Settings: aard-inveq-data/config.lua in the profile folder (see the README).",
 }
 
 return M

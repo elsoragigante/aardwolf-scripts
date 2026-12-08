@@ -15,7 +15,7 @@ function M.new(opts)
   local fm = {
     now = 0, seq = 0,
     triggers = {}, aliases = {}, timers = {}, handlers = {}, anon = {},
-    sent = {}, echoed = {}, screen = {}, deleted = 0,
+    sent = {}, echoed = {}, screen = {}, deleted = 0, links = {}, colors = {},
     responses = opts.responses or {},
     latency = opts.latency or 0.1,
   }
@@ -100,6 +100,15 @@ function M.new(opts)
       fm.echoed[#fm.echoed + 1] = text
     end
   end
+  env.fg = function(color) fm.colors[#fm.colors + 1] = color end
+  env.resetFormat = function() end
+  -- echoLink(text, command, hint, useCurrentFormat): the link text is shown;
+  -- the command runs only through fm:click(i).
+  env.echoLink = function(text, command, hint, useCurrent)
+    fm.links[#fm.links + 1] = { text = text, command = command, hint = hint, useCurrent = useCurrent }
+    env.echo(text)
+    return true
+  end
   env.deleteLine = function()
     fm.deleted = fm.deleted + 1
     fm.currentDeleted = true
@@ -139,17 +148,29 @@ function M.new(opts)
     self.screen[#self.screen + 1] = { line = text, deleted = self.currentDeleted }
   end
 
-  -- The user types a command: run matching aliases (only the inveq one exists).
+  -- The user types a command: run matching aliases. The package's alias
+  -- regexes are "^word(?:\s+(.*))?$"; matches[2] is nil without arguments,
+  -- as in Mudlet when the optional group does not take part.
   function fm:input(text)
     for _, a in pairs(self.aliases) do
-      local rest = string.match(text, "^inveq%s*(.*)$")
-      if rest and a.regex == [[^inveq(?:\s+(.*))?$]] then
-        env.matches = { text, rest }
-        a.fn()
-        return true
+      local word = string.match(a.regex, "^%^(%a+)%(%?:\\s%+%(%.%*%)%)%?%$$")
+      if word then
+        local rest = string.match(text, "^" .. word .. "%s+(.-)$")
+        if text == word or rest then
+          env.matches = { text, rest }
+          a.fn()
+          return true
+        end
       end
     end
     return false
+  end
+
+  -- The user clicks link i: run its command as Mudlet would.
+  function fm:click(i)
+    local l = self.links[i]
+    if type(l.command) == "function" then return l.command() end
+    compile(l.command)()
   end
 
   -- Timers the script created (not the fake game's reply deliveries).
@@ -169,7 +190,10 @@ function M.new(opts)
           best, bid = t, id
         end
       end
-      if not best or (until_ and best.at > until_) then return end
+      if not best or (until_ and best.at > until_) then
+        if until_ and self.now < until_ then self.now = until_ end
+        return
+      end
       if best.at > self.now then self.now = best.at end
       if best.every then best.at = best.at + best.every else self.timers[bid] = nil end
       best.fn()

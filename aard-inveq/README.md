@@ -2,14 +2,14 @@
 
 A Mudlet (Lua) package for Aardwolf that compares carried equipment with worn equipment and highlights upgrades, including items that fit a slot with nothing worn.
 
-**Status:** parsing layer, data gathering (`inveq scan`) and a recorder for new fixtures. No upgrade analysis yet.
+**Status:** `eqcheck` lists upgrades and what fits empty slots; `eqcheck deep` also looks up carried items with `invdetails` for slots no compare covers. Also: data gathering (`inveq scan`) and a recorder for new fixtures.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/inveq/` | Pure Lua 5.1 modules. No Mudlet APIs, so they run anywhere |
-| `mudlet/main.lua` | The Mudlet glue: one trigger, one alias, timers, file writing, cleanup. No logic of its own |
+| `mudlet/main.lua` | The Mudlet glue: one trigger, two aliases (`inveq`, `eqcheck`), timers, file reading and writing, printing, cleanup. No logic of its own |
 | `tools/` | `build.lua` (makes the package) and `packager.lua` (used by the build and the tests) |
 | `docs/mudlet.md` | Which Mudlet APIs are used, and what was verified against the docs |
 | `tests/` | Plain-Lua test runner (`run.lua`), helpers (`testlib.lua`) and tests |
@@ -30,8 +30,10 @@ A Mudlet (Lua) package for Aardwolf that compares carried equipment with worn eq
 | `inveq.capture` | `new{clock, promptPattern, timeout}` → machine: `expect(kind, meta)`, `feed(line)` → consumed, hide; `timeout(id)`, `tick(now)`, `cancel()` |
 | `inveq.scan` | `new{send, timer, cancelTimer, clock, config}` → scanner: `scan(opts, onDone)`, `stop()`, `feed(line)` |
 | `inveq.recorder` | `new{clock, idle, max}` → `start(cmd)`, `feed(line)`, `tick(now)`, `text()`; `slug`, `fileName` |
-| `inveq.report` | `summary(scanResult)` → lines; `HELP` |
-| `inveq.config` | Defaults: `timeout` 5 s, `sendDelay` 0.25 s, `ignore`, `promptPattern`, recorder times |
+| `inveq.analyze` | `analyze(scanResult, config)` → `{ upgrades, empties, unchecked }`; `uncheckedSlots(analysis)` |
+| `inveq.deep` | `new{scanner, config}` → `run({unchecked, invdata, level, onProgress}, onDone)`; invdetails cache by object id |
+| `inveq.report` | `build(analysis, scanResult, deepResult, config)` → colored lines (segments); `plain(lines)`; `summary(scanResult)`; `HELP` |
+| `inveq.config` | Defaults (see below); `apply(cfg, overrides)`, `readOverrideFile(path)` |
 
 Every parser accepts either a string or an array of lines.
 
@@ -55,14 +57,39 @@ The exit code is 0 when all tests pass. `lua5.1 tests/run.lua` works too.
 
 | Command | What it does |
 |---|---|
+| `eqcheck` | Runs a scan, then prints the report: **Upgrades** (slot, worn item and score → carried item and score, `+gain`, object id), **Empty slots** (what fits, best first, borrowed from the compare table of an occupied slot with the same wear flag) and a line naming empty slots nothing covers |
+| `eqcheck deep` | The same, then `invdetails <id>` for each carried item of a wearable type (one at a time, paced like a scan, progress every 10 items) to find items for those uncovered slots. Results are cached per object id until the package reloads |
+| `inveq level` | The character level `eqcheck deep` filters by and where it came from (GMCP `char.status.level`, else the `characterLevel` setting, else unknown: no filtering, levels shown) |
 | `inveq scan` | `wearable` (first time only), `eqdata`, then `compare <slot> wearable` for each occupied slot, then `invdata`. Prints one line per slot: status, worn score, number of candidates |
 | `inveq scan refresh` | The same, re-reading the `wearable` table |
-| `inveq stop` | Abort a running scan or recording |
+| `inveq stop` | Abort a running scan, `eqcheck`, `eqcheck deep` or recording |
 | `inveq debug on` / `off` | On: captured lines stay on screen. Off (default): they are hidden. Lines containing the prompt are never hidden |
 | `inveq record <command>` | Send any command and save its raw output to `<profile>/aard-inveq-data/recordings/<timestamp>_<slug>.txt` |
 | `inveq help` | The command list |
 
-The last scan result is kept in `inveq.lastScan` (for `lua display(inveq.lastScan)`).
+The last results are kept in `inveq.lastScan`, `inveq.lastAnalysis` and `inveq.lastDeep` (for `lua display(inveq.lastAnalysis)`).
+
+Nothing is ever worn automatically. With `links = true`, each upgrade gets a `[wear]` link; clicking it sends `wear <id>` (with the slot keyword added for paired slots such as `neck1`/`neck2`, as in `wear <item> <wear-keyword>` from Aardwolf's `help wear`).
+
+Scores are the game's compare scores, so they follow your `compare set` weights.
+
+## Settings
+
+Defaults are in `src/inveq/config.lua`. To change them without rebuilding, create `<profile>/aard-inveq-data/config.lua` (the profile folder is what `lua getMudletHomeDir()` prints):
+
+```lua
+return {
+  minDiff = 5,          -- an upgrade must beat the worn score by at least this (default 1)
+  maxPerSlot = 3,       -- upgrades listed per slot (default 3)
+  maxEmpty = 3,         -- suggestions per empty slot group (default 3)
+  ignoreSlots = { "sleeping" },       -- empty slots never reported
+  deepTypes = { 1, 3, 4, 5, 6, 7 },   -- invdata types eqcheck deep looks up
+  characterLevel = 30,  -- used when GMCP gives no level (default: none)
+  links = true,         -- clickable [wear] links (default false)
+}
+```
+
+The file is read when the package loads (install, profile start, reinstall). It runs with no access to any function; unknown keys and values of the wrong type are skipped with a warning. It lives outside the package folder, so upgrades keep it.
 
 Recordings go to `aard-inveq-data/`, not into the package's own folder `<profile>/aard-inveq/`, because Mudlet deletes the package folder when the package is uninstalled, and an upgrade is an uninstall.
 
@@ -86,7 +113,7 @@ This writes `aard-inveq/build/aard-inveq.mpackage` (a zip holding `config.lua` a
 
 - **Install:** Mudlet → Toolbox → Package Manager (Alt+O) → Install → choose `aard-inveq.mpackage`. Or drag the file onto the Mudlet window.
 - **Upgrade:** Package Manager → select `aard-inveq` → Uninstall, then install the new file.
-- **Uninstall:** Package Manager → select `aard-inveq` → Uninstall. The package's uninstall handler kills its trigger, alias and timers, stops a running scan and removes the `inveq` global. Recordings in `aard-inveq-data/` are kept.
+- **Uninstall:** Package Manager → select `aard-inveq` → Uninstall. The package's uninstall handler kills its trigger, both aliases and its timers, stops a running scan and removes the `inveq` global. Recordings and the settings file in `aard-inveq-data/` are kept.
 
 ## Reloading during development
 

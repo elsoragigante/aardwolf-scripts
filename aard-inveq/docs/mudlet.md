@@ -4,7 +4,7 @@ Checked on 2026-12-07 against the Mudlet wiki (Manual: Mudlet_Packages, Mudlet_O
 
 ## What the package contains
 
-One script folder `aard-inveq` holding one script `inveq`. The script creates its trigger and alias at run time (`tempRegexTrigger`, `tempAlias`) and keeps their ids in the global `inveq`. Temp items have no names in the editors, so they cannot clash with other packages; the only global is `inveq`, and named event handlers use the user name `inveq`.
+One script folder `aard-inveq` holding one script `inveq`. The script creates its trigger and its two aliases (`inveq ...`, `eqcheck [deep]`) at run time (`tempRegexTrigger`, `tempAlias`) and keeps their ids in the global `inveq`. Temp items have no names in the editors, so they cannot clash with other packages; the only global is `inveq`, and named event handlers use the user name `inveq`.
 
 ## API use
 
@@ -24,6 +24,10 @@ One script folder `aard-inveq` holding one script `inveq`. The script creates it
 | `registerNamedEventHandler("inveq", "uninstall", "sysUninstallPackage", fn)` | cleanup on uninstall | Docs: same handler name replaces the old one. Falls back to `registerAnonymousEventHandler` on Mudlet versions without it |
 | `deleteNamedEventHandler` | teardown | Docs |
 | `package.preload` / `require` | modules inside the script | Standard Lua 5.1 |
+| `fg(colorName)`, `resetFormat()` | colored report (Session 3) | `resetFormat([windowName])` verbatim in the UI_Functions docs. `fg`: examples `fg("red")`, `fg("gold")` on the wiki; the full signature entry and its C++ source were not read. Names used: white, grey, green, yellow, cyan, red, dim_grey; all present in `color_table` in Mudlet's `src/mudlet-lua/lua/GUIUtils.lua` (read verbatim) |
+| `echoLink(text, command, hint, true)` | optional `[wear]` links (`links = true`) | Mudlet source `src/TLuaInterpreterUI.cpp` (development branch, read verbatim): `echoLink([windowName], text, command, hint, [useCurrentFormat])`; hint is required; command is a string of Lua code or a function; with four arguments a boolean fourth is the format flag. The package passes a Lua string `send("wear <id>", false)` |
+| `gmcp.char.status.level` | character level for `eqcheck deep` | Mudlet docs (Supported_Protocols): GMCP data is stored in the `gmcp` table. Aardwolf's GMCP page: `char.status` and `char.base` both carry `level`, module names lowercase. Not verified: that Mudlet subscribes to Aardwolf's `char` module by default, and the table's key case (the code tries `char` and `Char`, `status` and `base`, and falls back to `characterLevel`) |
+| `loadfile`, `setfenv`, `pcall` | settings file `aard-inveq-data/config.lua` | Standard Lua 5.1; the file runs with an empty environment |
 
 ## Install, upgrade, uninstall (from `Host.cpp`)
 
@@ -46,5 +50,8 @@ The manual checklist passed:
 - Text echoed from a trigger onto a line that is then deleted is lost. Output from triggers and timers goes through `tempTimer(0, ...)`, which prints after the line.
 
 ## Still not verified
+
+- Session 3 APIs in a real Mudlet: `fg` with the color names above, `echoLink` with a string command and the format flag, whether `gmcp.char.status.level` is filled on this profile (`inveq level` and `lua display(gmcp.char)` tell), and that a literal `<` or `>` in item names prints correctly (the report uses `echo`, not `cecho`, so no tag parsing should happen).
+- Whether Aardwolf's level limit for wearing matches `char.status.level` exactly (tier or remort bonuses). `eqcheck deep` drops items above that level; `inveq level` shows which level it uses.
 
 - Whether Mudlet's own uninstall would remove temp triggers, aliases and timers by itself. The package does not depend on it: its `sysUninstallPackage` handler kills them first.

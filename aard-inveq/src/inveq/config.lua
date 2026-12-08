@@ -23,4 +23,80 @@ M.recordMax = 20
 -- Name of the installed Mudlet package (config.lua `mpackage`).
 M.packageName = "aard-inveq"
 
+-- eqcheck (inveq.analyze, inveq.deep, inveq.report) --------------------------
+
+-- An upgrade must beat the worn item's score by at least this much.
+M.minDiff = 1
+
+-- At most this many upgrades per slot, best gain first.
+M.maxPerSlot = 3
+
+-- At most this many suggestions per group of empty slots, best score first.
+M.maxEmpty = 3
+
+-- Empty slots the analysis never reports.
+M.ignoreSlots = { "sleeping" }
+
+-- `eqcheck deep`: invdata item types to look up with invdetails
+-- (1 light, 3 wand, 4 stave, 5 weapon, 6 treasure, 7 armor).
+M.deepTypes = { 1, 3, 4, 5, 6, 7 }
+
+-- Character level for `eqcheck deep` when GMCP does not provide it. nil: don't
+-- filter by level, show each item's level instead.
+M.characterLevel = nil
+
+-- true: a clickable [wear] link next to each upgrade. Clicking it sends
+-- `wear <id>` (plus the slot for paired slots). Nothing is sent otherwise.
+M.links = false
+
+-- Keys the override file may set, and their Lua types.
+M.TYPES = {
+  timeout = "number", sendDelay = "number", ignore = "table",
+  promptPattern = "string", recordIdle = "number", recordMax = "number",
+  minDiff = "number", maxPerSlot = "number", maxEmpty = "number",
+  ignoreSlots = "table", deepTypes = "table", characterLevel = "number",
+  links = "boolean",
+}
+
+-- Copy known keys of `overrides` into `cfg`. Returns a list of warnings for
+-- unknown keys and wrong types (those keys are skipped).
+function M.apply(cfg, overrides)
+  local warnings = {}
+  local keys = {}
+  for k in pairs(overrides) do keys[#keys + 1] = tostring(k) end
+  table.sort(keys)
+  for _, k in ipairs(keys) do
+    local v = overrides[k]
+    local want = M.TYPES[k]
+    if not want then
+      warnings[#warnings + 1] = "unknown setting '" .. k .. "' ignored"
+    elseif type(v) ~= want then
+      warnings[#warnings + 1] = string.format("setting '%s' must be a %s, got %s; ignored",
+        k, want, type(v))
+    else
+      cfg[k] = v
+    end
+  end
+  return warnings
+end
+
+-- Read an override file. It runs in an empty environment (no functions are
+-- reachable) and either returns a table or assigns globals:
+--   return { minDiff = 5, links = true }      or      minDiff = 5
+-- Returns the overrides table; nil when the file does not exist; or nil and
+-- an error message when it does not load or run.
+function M.readOverrideFile(path)
+  local f = io.open(path, "r")
+  if not f then return nil end
+  f:close()
+  local chunk, err = loadfile(path)
+  if not chunk then return nil, err end
+  local env = {}
+  setfenv(chunk, env)
+  local ok, ret = pcall(chunk)
+  if not ok then return nil, tostring(ret) end
+  if type(ret) == "table" then return ret end
+  return env
+end
+
 return M

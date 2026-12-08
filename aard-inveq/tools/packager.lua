@@ -7,9 +7,9 @@
 local M = {}
 
 M.PACKAGE = "aard-inveq"
-M.VERSION = "0.2.0"
+M.VERSION = "0.3.0"
 M.AUTHOR = "elsoragigante"
-M.DESCRIPTION = "Aardwolf: compare carried equipment with worn equipment (scan and recorder)."
+M.DESCRIPTION = "Aardwolf: compare carried equipment with worn equipment (eqcheck upgrade report, scan and recorder)."
 
 local function readFile(path)
   local f = assert(io.open(path, "rb"), "cannot read " .. path)

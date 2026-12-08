@@ -140,24 +140,40 @@ local function toSet(list)
   return set
 end
 
--- Start a scan. Returns true, or false and a reason when one is running.
-function Scanner:scan(opts, onDone)
-  if self.run then return false, "a scan is already running" end
-  if self.capture:isPending() then return false, "another capture is pending" end
-  opts = opts or {}
-  if opts.refresh then self.wearable = nil end
-
-  local result = { compares = {}, errors = {}, slots = {} }
+-- Jobs. A scan is one job; inveq.deep runs its invdetails lookups as another
+-- job on the same scanner, so both share the capture machine, the pacing
+-- (sendDelay) and stop(). Only one job runs at a time.
+--   local run = scanner:startJob(result, onDone)   -- nil, reason when busy
+--   scanner:request(run, kind, cmd, cb)
+--   scanner:finishJob(run, status)                 -- sets result.status, calls onDone
+function Scanner:startJob(result, onDone)
+  if self.run then return nil, "a scan is already running" end
+  if self.capture:isPending() then return nil, "another capture is pending" end
   local run = { result = result, onDone = onDone }
   self.run = run
+  return run
+end
+
+function Scanner:finishJob(run, status)
+  if self.run ~= run then return false end
+  self.run = nil
+  self:cancelAllTimers()
+  run.result.status = status
+  if run.onDone then run.onDone(run.result) end
+  return true
+end
+
+-- Start a scan. Returns true, or false and a reason when one is running.
+function Scanner:scan(opts, onDone)
+  local result = { compares = {}, errors = {}, slots = {} }
+  local run, why = self:startJob(result, onDone)
+  if not run then return false, why end
+  opts = opts or {}
+  if opts.refresh then self.wearable = nil end
   local ignore = toSet(opts.ignore or self.config.ignore)
 
   local function finish(status)
-    if self.run ~= run then return end
-    self.run = nil
-    self:cancelAllTimers()
-    result.status = status
-    if onDone then onDone(result) end
+    self:finishJob(run, status)
   end
 
   local function fail(msg)

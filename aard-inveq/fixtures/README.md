@@ -25,6 +25,8 @@ Real captures from one character, copied from the Mudlet console. Treat them as 
 | compare_lwrist_wearable.txt | `compare lwrist wearable` | Recorded. `Rwrist` row. |
 | compare_lfinger_wearable.txt | `compare lfinger wearable` | Recorded. `Rfinger` row. |
 | compare_medal1_wearable.txt | `compare medal1 wearable` | Recorded. Only one medal worn: "No matching items found." |
+| compare_item_blade.txt | `compare 4000257236` | Item mode, recorded. `** This Item **` is the carried blade; the other row is the worn `Wielded` item. Not parsed. |
+| compare_item_blade_wearable.txt | `compare 4000257236 wearable` | Item mode with `wearable`. Same output. |
 
 ## Quirks the parsers must handle
 

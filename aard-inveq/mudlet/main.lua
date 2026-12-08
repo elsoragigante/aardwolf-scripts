@@ -2,7 +2,8 @@
 --
 -- tools/build.lua inserts the pure modules from src/inveq where the
 -- @@PRELOADS@@ marker below is. This file only wires Mudlet to them:
--- a catch-all trigger, one alias, timers, file writing and cleanup.
+-- a catch-all trigger, two aliases (inveq, eqcheck), timers, file
+-- reading/writing, printing and cleanup.
 -- All logic lives in src/inveq.
 --
 -- Everything created here is recorded in the global table `inveq` and removed
@@ -37,6 +38,8 @@ local config = require("inveq.config")
 local scan = require("inveq.scan")
 local recorder = require("inveq.recorder")
 local report = require("inveq.report")
+local analyze = require("inveq.analyze")
+local deep = require("inveq.deep")
 
 local HANDLER_USER = "inveq"
 
@@ -50,7 +53,26 @@ inveq = {
   outputTimer = nil,
   outbox = {},
   handler = nil,
+  configWarnings = {},
 }
+
+-- Optional settings file, outside the package folder so it survives upgrades:
+--   <profile>/aard-inveq-data/config.lua   e.g.  return { minDiff = 5, links = true }
+function inveq.configPath()
+  return getMudletHomeDir() .. "/aard-inveq-data/config.lua"
+end
+
+do
+  local ok, overrides, err = pcall(config.readOverrideFile, inveq.configPath())
+  if not ok then
+    inveq.configWarnings[#inveq.configWarnings + 1] = "config.lua: " .. tostring(overrides)
+  elseif overrides then
+    inveq.configWarnings = config.apply(config, overrides)
+    inveq.configLoaded = true
+  elseif err then
+    inveq.configWarnings[#inveq.configWarnings + 1] = "config.lua not loaded: " .. tostring(err)
+  end
+end
 
 local function clock()
   if getEpoch then return getEpoch() end
@@ -63,19 +85,40 @@ local function say(text)
   echo("[inveq] " .. tostring(text) .. "\n")
 end
 
+-- Print colored lines from inveq.report.build: fg()/echo() per segment,
+-- echoLink() for a link (its command runs only when clicked).
+local function printSegments(lines)
+  for _, segs in ipairs(lines) do
+    for _, sg in ipairs(segs) do
+      if sg.color then fg(sg.color) end
+      if sg.link then
+        echoLink(sg.text, string.format("send(%q, false)", sg.link), sg.hint or sg.link, true)
+      else
+        echo(sg.text)
+      end
+      resetFormat()
+    end
+    echo("\n")
+  end
+end
+
 -- Print once the current line is finished (from triggers and timers). Lines
 -- queued in one go come out together, after a newline, since the game's
--- prompt usually has none.
-local function sayLater(text)
+-- prompt usually has none. An entry is a string or a list of colored lines.
+local function sayLater(entry)
   local self = inveq
-  self.outbox[#self.outbox + 1] = "[inveq] " .. tostring(text)
+  if type(entry) ~= "table" then entry = "[inveq] " .. tostring(entry) end
+  self.outbox[#self.outbox + 1] = entry
   if self.outputTimer then return end
   self.outputTimer = tempTimer(0, function()
     if inveq ~= self then return end
     self.outputTimer = nil
-    local lines = self.outbox
+    local queue = self.outbox
     self.outbox = {}
-    echo("\n" .. table.concat(lines, "\n") .. "\n")
+    echo("\n")
+    for _, e in ipairs(queue) do
+      if type(e) == "table" then printSegments(e) else echo(e .. "\n") end
+    end
   end)
 end
 
@@ -86,6 +129,7 @@ inveq.scanner = scan.new{
   clock = clock,
   config = config,
 }
+inveq.deep = deep.new{ scanner = inveq.scanner, config = config }
 
 -- Catch-all trigger body. Lines go to the capture machine only while it
 -- wants them; a line containing the prompt is never deleted.
@@ -180,6 +224,92 @@ function inveq.startScan(refresh)
   end
 end
 
+-- Character level for eqcheck deep: Aardwolf's GMCP char.status.level (or
+-- char.base.level), else config.characterLevel. Returns level, source.
+function inveq.characterLevel()
+  local paths = {
+    { "char", "status", "level" }, { "Char", "Status", "level" },
+    { "char", "base", "level" }, { "Char", "Base", "level" },
+  }
+  for _, path in ipairs(paths) do
+    local ok, v = pcall(function()
+      local t = gmcp
+      for _, k in ipairs(path) do t = t[k] end
+      return t
+    end)
+    if ok and tonumber(v) then return tonumber(v), "gmcp." .. table.concat(path, ".") end
+  end
+  if tonumber(config.characterLevel) then
+    return tonumber(config.characterLevel), "config.characterLevel"
+  end
+  return nil, "unknown"
+end
+
+local function printReport(analysis, scanResult, deepResult)
+  local lines = report.build(analysis, scanResult, deepResult, config)
+  inveq.lastReport = lines
+  sayLater(lines)
+end
+
+-- eqcheck: scan, analyze, print. With deep: invdetails lookups first for the
+-- empty slots no compare table covers.
+function inveq.eqcheck(args)
+  args = string.lower(string.gsub(args or "", "^%s*(.-)%s*$", "%1"))
+  if args ~= "" and args ~= "deep" then
+    say("usage: eqcheck [deep]")
+    return
+  end
+  local wantDeep = (args == "deep")
+  if inveq.recording then
+    say("busy: a recording is running (inveq stop)")
+    return
+  end
+  local ok, why = inveq.scanner:scan({}, function(result)
+    inveq.lastScan = result
+    if result.status ~= "ok" then
+      sayLater("eqcheck: scan " .. tostring(result.status))
+      for _, e in ipairs(result.errors or {}) do sayLater("error: " .. e) end
+      return
+    end
+    local analysis = analyze.analyze(result, config)
+    inveq.lastAnalysis = analysis
+    inveq.lastDeep = nil
+    if not (wantDeep and #analysis.unchecked > 0) then
+      printReport(analysis, result, nil)
+      return
+    end
+    local level = inveq.characterLevel()
+    local started, err = inveq.deep:run({
+      unchecked = analysis.unchecked,
+      invdata = result.invdata,
+      level = level,
+      onProgress = function(done, total)
+        sayLater(string.format("eqcheck deep: %d of %d items", done, total))
+      end,
+    }, function(deepResult)
+      inveq.lastDeep = deepResult
+      if deepResult.status == "stopped" then
+        sayLater("eqcheck deep: stopped")
+        return
+      end
+      printReport(analysis, result, deepResult)
+    end)
+    if started then
+      sayLater(string.format("eqcheck deep: looking up %d carried items for %s",
+        #deep.itemsToCheck(result.invdata, config.deepTypes),
+        table.concat(analyze.uncheckedSlots(analysis), ", ")))
+    else
+      sayLater("eqcheck deep: " .. tostring(err))
+      printReport(analysis, result, nil)
+    end
+  end)
+  if ok then
+    say(wantDeep and "eqcheck deep: scanning" or "eqcheck: scanning")
+  else
+    say(why)
+  end
+end
+
 function inveq.stop()
   local any = false
   if inveq.recording then
@@ -208,6 +338,9 @@ function inveq.command(args)
       inveq.debug = false
     end
     say("debug " .. (inveq.debug and "on: captured lines stay on screen" or "off"))
+  elseif verb == "level" then
+    local level, source = inveq.characterLevel()
+    say("character level: " .. tostring(level or "unknown") .. " (" .. source .. ")")
   elseif verb == "record" then
     if rest == "" then
       say("usage: inveq record <command>")
@@ -253,6 +386,10 @@ end
 inveq.triggerIds[#inveq.triggerIds + 1] = tempRegexTrigger("^", [[if inveq then inveq.onLine() end]])
 inveq.aliasIds[#inveq.aliasIds + 1] = tempAlias([[^inveq(?:\s+(.*))?$]],
   [[if inveq then inveq.command(matches[2]) end]])
+inveq.aliasIds[#inveq.aliasIds + 1] = tempAlias([[^eqcheck(?:\s+(.*))?$]],
+  [[if inveq then inveq.eqcheck(matches[2]) end]])
+for _, w in ipairs(inveq.configWarnings) do say(w) end
+if inveq.configLoaded then say("settings loaded from " .. inveq.configPath()) end
 if registerNamedEventHandler then
   registerNamedEventHandler(HANDLER_USER, "uninstall", "sysUninstallPackage", onUninstall)
   inveq.handler = "named"
