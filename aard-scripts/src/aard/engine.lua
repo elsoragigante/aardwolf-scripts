@@ -395,8 +395,8 @@ function E:readScopes(scopes, cb)
   local started, err = self.scanner:read(steps, function(r)
     if r.status ~= "ok" then
       local why = r.status .. (#(r.errors or {}) > 0 and (": " .. table.concat(r.errors, "; ")) or "")
-      cb(false, why, r)
-      return self:endJob(job, false, why)
+      self:endJob(job, false, why)
+      return cb(false, why, r)
     end
     local total = { added = {}, removed = {}, changed = {}, sent = r.sent }
     for _, rd in ipairs(r.reads) do
@@ -409,8 +409,10 @@ function E:readScopes(scopes, cb)
     self:replay(job.events)
     self.log:add("debug", string.format("read %d scopes: +%d -%d ~%d", #r.reads,
       #total.added, #total.removed, #total.changed))
-    cb(true, total)
+    -- The job slot is free before the caller goes on (aard.eq claims it
+    -- next for its compare sweep).
     self:endJob(job, true)
+    cb(true, total)
   end)
   if not started then
     if self.job == job then self.job = nil end

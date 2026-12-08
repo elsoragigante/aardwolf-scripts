@@ -42,6 +42,10 @@ local files = {
   "test_eq_glue",
   "test_eq_api",
   "test_eq_dualwield",
+  -- Session B: new
+  "test_eq_cache",
+  "test_eq_wear",
+  "test_eq_shim",
 }
 for _, name in ipairs(files) do
   T.file(name)
