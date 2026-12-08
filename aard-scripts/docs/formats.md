@@ -110,6 +110,18 @@ container_01 (invmon off): `keep`, `put <id> <bag>`, `invdata <bag>` shows `3887
 
 Mudlet's `deleteLine()` is visual only: every trigger still sees the line. aard-invclean's executor judges the reply to `keep/sell/drop/sacrifice <id>` strictly (every non-blank line must be an expected message), so with invmon on, `{invitem}` after `keep` and (presumably) `{invmon}3` after sell/drop/sacrifice would make it stop with "unrecognized reply". Therefore `autoInvmon` does not turn invmon on while the global `invclean` exists (one line says so; `invmonWithInvclean = true` overrides). `aard invmon on` still works; turn it off before invclean acts. Session C removes the problem.
 
+## eqcheck's reads (Session B)
+
+`wearable`, `compare <slot> wearable` and `invdetails <id>` are parsed exactly as aard-inveq parsed them (modules `eq_wearable`, `eq_compare`, `eq_invdetails`, `eq_capture`, copied unchanged). The full description with examples is aard-inveq's `docs/formats.md`; the captures are copied to `fixtures/from-inveq/`. In short:
+
+- `wearable`: rows `num keyword [ description ]: wearflag`; no end marker (the first other line ends the table). Slots 0-27, 30, 32. Shared wear flags: ear, neck, medal, wrist, finger, wield.
+- `compare <slot> wearable`: header `Comparing worn '...'`, fixed-width table (first column width from the dash line), `** This Item **` = the worn item, a capitalized slot keyword in the first column = the item worn in the paired slot; names cut at 30 characters (never a key). Ends at `[ N items listed ]` (then a `See 'compare ...` footer), `No matching items found.`, or `You have nothing worn on your <text>.` (may share the prompt's line).
+- `invdetails <id>`: `{invdetails}` ... `{/invdetails}` with `{invheader}` (pipe fields; 6 = wear flag name, 14 = score), `{statmod}`, `{weapon}`, `{container}`.
+- In Mudlet the opening line of a reply often shares the previous prompt's line (`[...] > {invdetails}`, `[...] > Comparing worn ...`). During our own read a prompt line carrying only a block tag is deleted whole (0.1.1); one carrying text (`Comparing worn ...`, `You have nothing worn ...`) is kept, as in aard-inveq.
+- Unconfirmed (from aard-inveq): the paired-slot label for medals and weapons; `compare <slot> wearable containers` (bags are not searched).
+
+Nothing new was learned about the game in Session B (no new capture).
+
 ## Still unconfirmed
 
 - invmon actions 3, 7, 9, 10, 11, 12 (and whether selling/giving/dropping all use 3).

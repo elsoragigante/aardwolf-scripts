@@ -7,9 +7,9 @@
 local M = {}
 
 M.PACKAGE = "aard-scripts"
-M.VERSION = "0.1.1"
+M.VERSION = "0.2.0"
 M.AUTHOR = "elsoragigante"
-M.DESCRIPTION = "Aardwolf: one shared inventory model (seeding scan, kept current by invmon events, verify with drift log). Session A: read-only core."
+M.DESCRIPTION = "Aardwolf: one shared inventory model (seeding scan, kept current by invmon events, verify with drift log) and eqcheck on top of it (Session B, the features of aard-inveq 0.5.1)."
 
 local function readFile(path)
   local f = assert(io.open(path, "rb"), "cannot read " .. path)

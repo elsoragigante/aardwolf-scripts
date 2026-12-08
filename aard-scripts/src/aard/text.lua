@@ -6,16 +6,20 @@ local invmon = require("aard.invmon")
 local M = {}
 
 M.HELP = {
-  "aard-scripts (Session A: the shared inventory model; read-only)",
+  "aard-scripts (the shared inventory model, and eqcheck on top of it)",
   "  aard status              model age, counts, invmon state, events, drifts, generations",
   "  aard scan                full scan: invdata, eqdata, keyring data, invdata <bag> per bag",
   "  aard verify              one invdata, compared with the model and applied; drift goes to drift.log",
   "  aard invmon on|off|status  inventory update tags (turned on at the first prompt: autoInvmon)",
   "  aard events              the last 20 inventory events applied",
-  "  aard stop                abort a running scan, verify or toggle",
+  "  aard level               the character level eqcheck deep filters by, and its source",
+  "  aard record <cmd>        send a read-only <cmd> and save its raw output (aard-scripts-data/recordings)",
+  "  aard stop                abort a running scan, verify, toggle, eqcheck or recording",
   "  aard debug on|off        show raw tags and blocks, and debug lines",
   "  aard help                this list",
-  "Settings: <profile>/aard-scripts-data/config.lua. Sends only invdata, invdata <id>, eqdata, keyring data, invmon.",
+  "  eqcheck [deep|fresh]     upgrades and empty-slot candidates (inveq help: the eqcheck commands)",
+  "Settings: <profile>/aard-scripts-data/config.lua. Sends only read commands (invdata, eqdata, keyring data,",
+  "  invmon, wearable, compare <slot> wearable, invdetails <id>), and wear <id> when you click a [wear] link.",
 }
 
 local INVMON_STATES = {

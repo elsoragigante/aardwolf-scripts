@@ -72,6 +72,7 @@ Each family's own `fixtures/README.md` documents them.
 | `from-invclean/04_post_hunt_listing.txt` | `aard-invclean/fixtures/04_post_hunt_listing.txt` | parser counts (28 rows) |
 | `from-invclean/07_unkept_and_boots_refusal.txt` | `aard-invclean/fixtures/07_unkept_and_boots_refusal.txt` | parser counts (13 rows, K flags) |
 | `from-inveq/eqdata.txt` | `aard-inveq/fixtures/eqdata.txt` | `{eqdata}` (25 rows) for the seeding replay |
+| `from-inveq/*.txt` (the other 22 files, Session B) | `aard-inveq/fixtures/` (same names) | aard-inveq's ported tests and the eqcheck game in `tests/eqworld.lua`: `wearable.txt`, `invdata.txt`, `invdetails.txt`, every `compare_*.txt` (see aard-inveq's `fixtures/README.md` for each) |
 
 ## Not yet captured
 
