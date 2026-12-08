@@ -20,6 +20,8 @@ test needs one.
 | 07_unkept_and_boots_refusal.txt | `inv filter unkept`, `sell boots` (refused), `invdata` (13 items, now with K flags) |
 | 08_boots_disposal.txt | `invdetails` of an unsellable item (`nosell`), `drop`, `sacrifice` ("not impressed") |
 | 09_boots_gone.txt | `look` and `inv filter unkept` afterwards: the sacrificed item is gone |
+| 10_keep_by_id_and_unkeep.txt | 0.3.0 in Mudlet: `invclean plan` with links, a `[keep]` click (the package sent `keep 4001790719`), `inv` with the `(K)`, then a manual `unkeep lint` ("Keep status removed from ...") |
+| 11_sell_by_id.txt | 0.3.0 at Xena's: `invclean plan`, a `[sell]` click (the package sent `sell 4001790719`): "You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold." |
 
 ## Counts to test against
 
@@ -80,5 +82,6 @@ test needs one.
     The way to find leftovers is to re-read the inventory afterwards.
 - **Prompt lines** look like `[833/833hp 609/609mn 957/957mv 0qt 954tnl] > ` and the next
   output can start on the same line after the `> `.
+- **By id (fixtures 10, 11):** `keep <id>` and `sell <id>` reply exactly like the name forms; the reply can start on the previous prompt's line.
 - **Not covered:** pills, wands/staves/scrolls, `eqcheck` output, a rewarded sacrifice,
   `destroy`, owned-item disposal, items inside bags other than the Academy ones.

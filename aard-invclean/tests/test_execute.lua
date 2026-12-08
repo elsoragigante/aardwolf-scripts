@@ -249,3 +249,54 @@ T.test("verify: still there after sell, keep without K", function(c)
   c.eq(v, { "a bright red ball (id 4100000011) was supposed to be gone but is still in the inventory",
     "a silver ring (id 4100000029) does not show the K flag" })
 end)
+
+-- Fixtures 10 and 11 (December 2026): the first by-id commands sent in the
+-- game. The lines between "checking the item ..." and the summary are what
+-- the executor saw, prompts included; replayed here line by line.
+local function capturedReply(fixture, fromText, toText)
+  local util = require("invclean.util")
+  local out, on = {}, false
+  for _, l in ipairs(util.toLines(T.fixture(fixture))) do
+    if on and string.find(l, toText, 1, true) then break end
+    if on then out[#out + 1] = l end
+    if string.find(l, fromText, 1, true) then on = true end
+  end
+  return out
+end
+
+local LINT = { id = 4001790719, name = "Some Bellybutton lint", level = 24, type = 7, flags = {} }
+
+local function replay(kind, lines)
+  local sent = {}
+  local ex = execute.new{ send = function(cmd) sent[#sent + 1] = cmd end,
+    timer = function() return {} end, config = CONFIG }
+  local result
+  ex:run({ { kind = kind, target = actions.snapshot(LINT) } }, function() return { item = LINT } end,
+    function(r) result = r end)
+  for _, l in ipairs(lines) do ex:feed(l) end
+  return sent, result, ex
+end
+
+T.test("fixture 10: the real `keep <id>` reply (on the prompt's line, with the NOTE) is accepted", function(c)
+  local lines = capturedReply("10_keep_by_id_and_unkeep.txt", "before 'keep'", "Kept:")
+  c.eq(#lines, 8, "two bare prompts, the reply on a prompt line, the NOTE, a blank, the prompt, a blank")
+  local sent, _, ex = replay("keep", lines)
+  c.eq(sent, { "keep 4001790719" })
+  -- The reply ends at the prompt; the next step waits for actionDelayMs (timer not run here).
+  c.eq(ex.job.result.records[1].status, "kept")
+  c.eq(ex:wantsLines(), false)
+end)
+
+T.test("fixture 11: the real `sell <id>` reply is accepted with its gold", function(c)
+  local lines = capturedReply("11_sell_by_id.txt", "before 'sell'", "Sold 1 item")
+  local sent, _, ex = replay("sell", lines)
+  c.eq(sent, { "sell 4001790719" })
+  local r = ex.job.result.records[1]
+  c.eq({ r.status, r.gold, r.keeper }, { "sold", 50, "Master Weaponsmith Xena" })
+end)
+
+T.test("fixture 10: the manual unkeep reply is not something invclean accepts", function(c)
+  local line = string.match(T.fixture("10_keep_by_id_and_unkeep.txt"), "Keep status removed from [^\n]+")
+  c.eq(line, "Keep status removed from Some Bellybutton lint.")
+  c.eq(actions.judge("keep", LINT, { line }).outcome, "unknown")
+end)

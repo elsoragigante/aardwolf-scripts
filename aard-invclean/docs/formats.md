@@ -128,7 +128,9 @@ So every action targets one item by its full id, the decimal form of the `invdat
 
 `<id>` matches `^%d+$`. `invclean.actions.build` is the only code that makes these strings. Never keywords, never `all`.
 
-**ASSUMED, never observed:** that these four commands accept an object id, and that their replies by id are the same texts as by name (the table below). The replies to the by-id forms have not been captured. Every reply that does not match is treated as an error (the queue stops, the lines go to `unknown-replies.txt`), so a different text stops the package instead of being misread.
+**Confirmed in the game (fixtures 10, 11):** `keep <id>` and `sell <id>` work by object id and reply with the same texts as the name forms (`Keep status added to Some Bellybutton lint.` plus the NOTE; `You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold.`), each on the previous prompt's line.
+
+**Still ASSUMED, never observed:** that `drop <id>` and `sacrifice <id>` work by id and reply like the name forms, and the by-id `sell` refusal ("not interested"). Every reply that does not match is treated as an error (the queue stops, the lines go to `unknown-replies.txt`), so a different text stops the package instead of being misread.
 
 ### Replies the executor accepts
 
@@ -151,6 +153,8 @@ Anything else: unknown. Includes error texts (`You can't do that here.`, `You do
 - `refused.lua`: `return { version = 1, ids = { ["<id>"] = { name, level, keeper, at } } }`, read in an empty environment; unreadable means empty.
 
 ## Messages
+
+Seen but never parsed (the package never sends `unkeep`): `Keep status removed from Some Bellybutton lint.` (fixture 10).
 
 Parser: `invclean.messages` (one function per message; `parse(line)` tries them all). A leading prompt is ignored. Acted on since Session 3 through `invclean.actions.judge` (above).
 
@@ -203,7 +207,7 @@ Parser: `invclean.invfilter` → `{ status = "ok"|"empty"|"error", rows, keyring
 - Containers inside containers: not seen. The scan reads only containers found at the top level.
 - Whether `(Invis)` / `(Magic)` prefixes appear in `inv` lists, and in what order.
 - A rewarded sacrifice message, `destroy`, and disposal of owned items: not captured. (`destroy` stays manual.)
-- **Everything about the by-id commands** (see "Object ids"): that `sell/keep/drop/sacrifice <id>` work and reply like the name forms.
+- The by-id `drop <id>` and `sacrifice <id>`, and the by-id sell refusal (see "Object ids"). `keep <id>` and `sell <id>` are confirmed (fixtures 10, 11).
 - What `sell <id>` replies outside a shop, and what `keep <id>` replies for an item already kept.
 - Whether a shop's "not interested" depends on the shop (item type it trades in) rather than the item: `refused.lua` currently remembers the id for every shop.
 - Whether items inside bags are protected from `sell all` / `drop all`: unknown.

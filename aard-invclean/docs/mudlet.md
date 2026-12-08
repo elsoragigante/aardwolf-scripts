@@ -1,6 +1,6 @@
 # Mudlet: APIs used, install, uninstall, testing
 
-aard-invclean uses a subset of the Mudlet APIs aard-inveq uses, in the same way (the glue in `mudlet/main.lua` is adapted from aard-inveq's). Those APIs were checked against the Mudlet wiki and source on 2026-12-07 for aard-inveq (see `../aard-inveq/docs/mudlet.md` for the citations) and exercised in Mudlet by aard-inveq's manual checklist. **Nothing in this package has been run in Mudlet yet** (not 0.1.0, 0.2.0 or 0.3.0). 0.3.0 is the first version that sends mutating commands: do the checklist below in order.
+aard-invclean uses a subset of the Mudlet APIs aard-inveq uses, in the same way (the glue in `mudlet/main.lua` is adapted from aard-inveq's). Those APIs were checked against the Mudlet wiki and source on 2026-12-07 for aard-inveq (see `../aard-inveq/docs/mudlet.md` for the citations) and exercised in Mudlet by aard-inveq's manual checklist. 0.3.0 has been run in Mudlet for Session 3 checklist steps 1-3 and a single `[sell]` click (fixtures 10 and 11, December 2026): install, plan with links, a `[keep]` click, a manual `unkeep`, and a `[sell]` click at Xena's all worked, each followed by `verified`. The rest of the checklist (batches, dispose, refusal, stop, log, uninstall) is still open.
 
 ## What the package contains
 
@@ -84,13 +84,19 @@ Do these in order and stop at the first surprise; `invclean stop` aborts at any 
 8. **`invclean log`.** The path and the last 20 lines: `SEND sell <id>`, `RECV ...` with the replies, `RESULT ...`. Also open `unknown-replies.txt` if anything stopped.
 9. **Clean up.** Error console clean; uninstall (no `invclean` alias, `lua invclean` prints `nil`), reinstall; `aard-invclean-data/` keeps `rules.lua`, `cache.lua`, `refused.lua`, `actions.log`.
 
+### Results so far (0.3.0)
+
+- Steps 1-3: done (fixture 10). The plan showed links only on GEAR lines; the parts bag and rusted key (PROTECTED) and the kept items had none. `keep 4001790719` was sent once, replied "Keep status added to Some Bellybutton lint." with the NOTE, and was verified; `unkeep lint` by hand worked.
+- Step 4, single item only: a `[sell]` click sent `sell 4001790719` and got "You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold." (fixture 11). The `[sell these N]` / `[confirm]` / `[cancel]` path is still untested (SELL was empty: armor is GEAR by default).
+- Seen: one or two bare prompts stay on screen during each fresh scan and after the reply. Cosmetic.
+
 ## Still not verified
 
 - Everything above, in Mudlet, for this package.
-- That `sell/keep/drop/sacrifice <id>` work by object id and reply with the same texts as the name forms (assumed from `help objectid`; no capture).
+- That `drop <id>` and `sacrifice <id>` work by object id and reply like the name forms (`keep <id>` and `sell <id>` are confirmed, fixtures 10 and 11).
 - The reply to `sell <id>` outside a shop, to `keep <id>` on a kept item, and to a rewarded sacrifice (all unknown: they stop the queue and are written to `unknown-replies.txt`).
 - Whether a channel or market line can arrive between a command and its prompt (it would stop the queue as an unrecognized reply: safe, but annoying in busy areas).
-- `echoLink` with `useCurrentFormat` after `fg()`: link color (as in aard-inveq).
+- The batch confirmation screen's `[confirm]` / `[cancel]` links (plan links were clicked and worked).
 - `lfs.mkdir` and writing files in the profile folder from this package.
 - GMCP `char.status.level` field name and type on Aardwolf (assumed from `help gmcp`).
 - How the game answers `invdetails <id>` for an id it does not know (assumed: no `{invdetails}` block, so the deep scan times out and stops).

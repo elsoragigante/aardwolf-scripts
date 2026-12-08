@@ -1,6 +1,6 @@
 # aard-invclean
 
-A Mudlet (Lua) package for Aardwolf that helps clean up the inventory. It reads the inventory, the keyring, every container and (`invdetails`) the unkept items, prints a report and a **plan** of what your rules would sell, dispose of or leave alone. **Since 0.3.0 (Session 3) it can act**, one item at a time and by full object id only: `sell <id>`, `keep <id>`, `drop <id>` + `sacrifice <id>`. Nothing is sent until you click a link or type a command, batches ask for confirmation, and everything is checked again against a fresh `invdata` first. **Not yet run in Mudlet**: see the checklist in `docs/mudlet.md` before trusting it with valuable items.
+A Mudlet (Lua) package for Aardwolf that helps clean up the inventory. It reads the inventory, the keyring, every container and (`invdetails`) the unkept items, prints a report and a **plan** of what your rules would sell, dispose of or leave alone. **Since 0.3.0 (Session 3) it can act**, one item at a time and by full object id only: `sell <id>`, `keep <id>`, `drop <id>` + `sacrifice <id>`. Nothing is sent until you click a link or type a command, batches ask for confirmation, and everything is checked again against a fresh `invdata` first. **Partly checked in Mudlet**: a `[keep]` and a `[sell]` click worked (fixtures 10, 11); batches, dispose, refusals and stop are not checked yet (see `docs/mudlet.md`).
 
 ## Commands (in Mudlet)
 

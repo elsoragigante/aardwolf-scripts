@@ -1,0 +1,50 @@
+invclean plan
+[invclean] planning (dry run): reading inventory, keyring, containers and invdetails
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+invclean plan (dry run)
+SELL (0)
+DISPOSE (drop + sacrifice) (0)
+OWNED (needs destroy, by hand only) (0)
+GEAR (compare with eqcheck first) (4)
+  Some Bellybutton lint  waist  lvl 24  score 15 [keep] [sell]
+  Some Bellybutton lint  waist  lvl 25  score 15 [keep] [sell]
+  a bright orange suit  torso  lvl 13  score 0 [keep] [sell]
+  a bright orange suit  torso  lvl 7  score 0 [keep] [sell]
+REVIEW (0)
+UNKNOWN (0)
+CONSUMABLE (0)
+PROTECTED (2): a parts bag, a rusted key
+KEPT (12): Daily Blessing Campaign Reset Token, Daily Blessing Reset Token, (!(Griffon's Blood)!), ...
+In bags (not planned): 6 items
+  Treasure (1)
+    an Aardwolf Newbie Guide - Unedited (type read newguide)
+  Trash (3)
+    an entry pass
+    a fishing permit lvl 10
+    a Pet Store Employee ID Card [G]
+  Portal (2)
+    x|| A MAGIC SCHOOL BUS ||x [NGH]
+    Aylorian Academy portal [H]
+Keys on the keyring (not planned): 6
+Totals: SELL 0, DISPOSE 0, OWNED 0, GEAR 4, REVIEW 0, UNKNOWN 0, CONSUMABLE 0, PROTECTED 2, KEPT 12
+Dry run: nothing was sent except read-only commands.
+Links act only when clicked; [sell these]/[dispose these] ask for confirmation first.
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[invclean] checking the item against a fresh invdata before 'sell'
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] > You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold.
+
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+Sold 1 item for 50 gold:
+  Some Bellybutton lint (id 4001790719) for 50 gold
+[invclean] checking the result with a fresh invdata
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+[invclean] verified: the inventory matches the result above
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
