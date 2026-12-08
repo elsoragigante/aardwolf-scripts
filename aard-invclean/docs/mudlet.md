@@ -2,6 +2,12 @@
 
 aard-invclean uses a subset of the Mudlet APIs aard-inveq uses, in the same way (the glue in `mudlet/main.lua` is adapted from aard-inveq's). Those APIs were checked against the Mudlet wiki and source on 2026-12-07 for aard-inveq (see `../aard-inveq/docs/mudlet.md` for the citations) and exercised in Mudlet by aard-inveq's manual checklist. 0.3.0 has been run in Mudlet for Session 3 checklist steps 1-3 and a single `[sell]` click (fixtures 10 and 11, December 2026): install, plan with links, a `[keep]` click, a manual `unkeep`, and a `[sell]` click at Xena's all worked, each followed by `verified`. The rest of the checklist (batches, dispose, refusal, stop, log, uninstall) is still open.
 
+## aard-inveq (0.5.0)
+
+`invclean plan` and `invclean clean` read the global `inveq` (aard-inveq's table) inside `pcall` and, when `inveq.api.version == 1`, call `inveq.api.getCandidates({}, callback)` (aard-inveq's `docs/api.md`). That is plain Lua between two packages' globals, no Mudlet API. invclean waits for the callback (at most `inveqTimeoutSec`, a `tempTimer`) before it sends its own `invdata`; while it waits every other invclean command that would scan says "waiting for aard-inveq". invclean also refuses to start any scan while `inveq.api.isBusy()` is true (eqcheck, a lookup or a recording running), so the two packages never have requests out at the same time from invclean's side.
+
+Two `"^"` triggers (read from the code; not run in Mudlet together): each capture machine looks at lines only while one of its own requests is pending, so a `{invdata}` / `{eqdata}` / compare block the other package asked for is neither taken nor hidden nor edited (tests: `test_inveq.lua` "isolation", aard-inveq's `test_api.lua` "isolation"). `deleteLine()` by one package does not stop the other's trigger (Mudlet docs: purely visual). Not prevented: the user typing `eqcheck` while an invclean scan is already running; aard-inveq does not know about invclean.
+
 ## What the package contains
 
 One script folder `aard-invclean` holding one script `invclean`. At run time the script creates one catch-all trigger (`tempRegexTrigger`) and one alias (`invclean ...`, `tempAlias`), and records their ids in the global `invclean`. The only global is `invclean`; the uninstall handler is registered as user `invclean`, name `uninstall`.
@@ -111,7 +117,18 @@ Do these in order with your real inventory and stop at the first surprise; `invc
 8. **Stop, log, marks.** With three or more items in a clean list (raise `actionDelayMs` to 2000 in `config.lua` and reload to have time), `[confirm]` and type `invclean stop` after the first: `Stopped by invclean stop.`, `Not sent (N)`. Then `invclean log` (path and last 20 lines) and `invclean marks` (counts per reason; `invclean marks clear` only asks for `invclean marks clear confirm`).
 9. **Clean up.** Error console clean; uninstall (no `invclean` alias, `lua invclean` prints `nil`), reinstall; `aard-invclean-data/` keeps `rules.lua`, `cache.lua`, `marks.lua`, `actions.log`.
 
+### 0.5.0: the aard-inveq hook (not yet run in Mudlet)
+
+1. **Both packages.** Uninstall the old aard-inveq and aard-invclean. Build (`luajit aard-inveq/tools/build.lua`, `luajit aard-invclean/tools/build.lua`) and install both 0.5.0 packages. `inveq help`, `eqcheck` and `eqcheck deep` behave and look exactly as before.
+2. **Plan with aard-inveq.** `invclean plan`: first `asking aard-inveq which gear is an upgrade ...`, then the plan with `GEAR - inveq upgrade / empty-slot candidates (N)` between SELL and GEAR, each line with level, score and `upgrade for <slot> (+N)` or `fills empty <slot>`, `[keep]` and `[mark for disposal]`, and `inveq could not check: above` when that applies. No eqcheck report or "eqcheck: scanning" on screen, and no stray `{eqdata}` / compare tables.
+3. **Clean screen.** `invclean clean`: the candidates are not in the list; a line `Excluded (inveq says these may be upgrades): N` lists them by name, level and id; no "Gear is included" reminder. `[cancel]`.
+4. **Without aard-inveq.** Uninstall aard-inveq only. `invclean plan`: exactly one line `aard-inveq not available (not installed): gear was not checked for upgrades`, then the 0.4.0 plan (no candidate section; the candidates are under GEAR). `invclean clean` shows the two `!! ... !!` reminder lines when gear is in the list; `[cancel]`. Reinstall aard-inveq.
+5. **Clean in a shop with a candidate.** At a shop with at least one candidate carried, `invclean clean`, `[confirm]`: everything else is sold, the candidate is still in `inv` afterwards, `verified`.
+6. **Error console** clean in every step. Uninstall and reinstall both packages.
+
 ## Still not verified
+
+- 0.5.0: everything in the checklist above; two packages' `"^"` triggers together in one profile; how the console looks while inveq scans for invclean (it hides its captured lines as during eqcheck).
 
 - Everything above, in Mudlet, for this package.
 - A shop's "not interested" reply to `sell <id>`, and the reply to `sell <id>` outside a shop (the other by-id replies are confirmed: fixtures 10, 11, 13).

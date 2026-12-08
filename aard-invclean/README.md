@@ -1,11 +1,11 @@
 # aard-invclean
 
-A Mudlet (Lua) package for Aardwolf that helps clean up the inventory after a hunt. Version 0.4.0.
+A Mudlet (Lua) package for Aardwolf that helps clean up the inventory after a hunt. Version 0.5.0.
 
 ## The workflow it is built for
 
 1. Hunt.
-2. In town, review and upgrade gear with aard-inveq (`eqcheck`).
+2. In town, review and upgrade gear with aard-inveq (`eqcheck`). Since 0.5.0, if aard-inveq is installed, `invclean plan` and `invclean clean` also ask it directly which carried items are upgrades or fit an empty slot, and `clean` leaves those alone (GEAR-CANDIDATE).
 3. Look through the rest of the loot and flag useful things as keep (`invclean plan`, the `[keep]` links).
 4. Go to a shop and try to sell everything eligible (`invclean clean`).
 5. Look at the list of items that THIS shop refused but that look sellable elsewhere (REFUSED).
@@ -14,20 +14,20 @@ A Mudlet (Lua) package for Aardwolf that helps clean up the inventory after a hu
 
 Every game command is sent one item at a time with the item's full object id: `sell <id>`, `keep <id>`, `drop <id>`, `sacrifice <id>`. Nothing is sent until you click a link or type a command; lists of more than one item ask for confirmation; everything is checked again against a fresh `invdata` first; any reply the package does not recognize stops it at once. `invclean clean` only ever sells. Marking only writes a local file. Owned items (`destroy`) are never touched.
 
-**Checked in Mudlet:** `keep <id>`, `sell <id>`, `drop <id>` + `sacrifice <id>` (0.3.0, fixtures 10-13). `invclean plan` and an 8-item `invclean clean` (0.4.0, fixture 14). **Not yet run in Mudlet:** a refusal, marks, bulk dispose, stop; see `docs/mudlet.md`.
+**Checked in Mudlet:** `keep <id>`, `sell <id>`, `drop <id>` + `sacrifice <id>` (0.3.0, fixtures 10-13). `invclean plan` and an 8-item `invclean clean` (0.4.0, fixture 14). **Not yet run in Mudlet:** a refusal, marks, bulk dispose, stop, and all of 0.5.0 (the aard-inveq hook); see `docs/mudlet.md`.
 
 ## Commands (in Mudlet)
 
 | Command | What it does |
 |---|---|
-| `invclean plan` | Read-only overview with links (below). `invclean plan all` expands CONSUMABLE, PROTECTED, KEPT |
-| `invclean clean` | Lists everything this shop could buy: SELL and REFUSED, plus GEAR and REVIEW (settings `cleanGear`, `cleanReview`), grouped, with level, id, list value and a reminder to run eqcheck when gear is included. `[confirm]` sends one `sell <id>` per item. Never drops or sacrifices. What the shop refuses is remembered (REFUSED) and listed afterwards |
+| `invclean plan` | Read-only overview with links (below). `invclean plan all` expands CONSUMABLE, PROTECTED, KEPT. Asks aard-inveq first when it is installed |
+| `invclean clean` | Asks aard-inveq first (when installed), then lists everything this shop could buy: SELL and REFUSED, plus GEAR and REVIEW (settings `cleanGear`, `cleanReview`), grouped, with level, id, list value. GEAR-CANDIDATE items (inveq's upgrades and empty-slot candidates) are left out and listed under "Excluded (inveq says these may be upgrades)"; without aard-inveq a prominent reminder to run eqcheck appears when gear is included. `[confirm]` sends one `sell <id>` per item. Never drops or sacrifices. What the shop refuses is remembered (REFUSED) and listed afterwards |
 | `invclean mark <id>` / `invclean unmark <id>` | Mark one item for disposal / remove a mark you set. Sends nothing |
 | `invclean dispose` | Lists every item marked for disposal, with the reason; `[confirm]` drops and sacrifices each (cannot be undone). Works anywhere |
 | `invclean keep <id>` | Keep one item by object id (also removes its disposal mark) |
 | `invclean confirm` / `invclean cancel` | Go ahead with / forget the list on screen. Lists expire after 60 s and are cancelled if a fresh scan shows any of their items changed |
 | `invclean marks` / `invclean marks clear` | What is marked and why (counts per reason) / delete all marks (asks for `invclean marks clear confirm`) |
-| `invclean stop` | Stop a scan or the running actions at once (nothing more is sent) and cancel a pending list |
+| `invclean stop` | Stop a scan or the running actions at once (nothing more is sent), cancel a pending list, stop waiting for aard-inveq |
 | `invclean log` | Path of `actions.log` and its last 20 lines |
 | `invclean` | The inventory report (read-only) |
 | `invclean deep` | Read `invdetails` for unkept items that need it (cached) |
@@ -69,6 +69,16 @@ KEPT (1): Daily Blessing Reset Token
 - SELL shows `list value`, the value from `invdetails`, **not** what a shop pays.
 - MARKED reasons: `user`, `refused by <keeper>` (you marked them), or automatic: `nosell`, `value 0`, `rule` (a `disposeNames` match). Automatic marks cannot be unmarked (such items can never be sold); `[keep]` them instead.
 - REFUSED only annotates: `clean` offers the item again at the next shop.
+- With aard-inveq installed (0.5.0), a section `GEAR - inveq upgrade / empty-slot candidates (N)` comes between SELL and GEAR, for example (fixture 15's long swords):
+  ```
+  [invclean] asking aard-inveq which gear is an upgrade (invclean sends nothing meanwhile)
+  ...
+  GEAR - inveq upgrade / empty-slot candidates (3)
+    a long sword  lvl 8  score 24  fills empty second [keep] [mark for disposal]
+    a long sword x2  lvl 10  score 24  fills empty second [keep] [mark for disposal]
+    inveq could not check: above
+  ```
+  An upgrade reads `upgrade for <slot> (+<gain>)`. The last line lists slots inveq could not check (a warning only). Without aard-inveq (or when it fails or takes more than 30 s) the plan prints one line `aard-inveq not available (<reason>): gear was not checked for upgrades` and is otherwise the 0.4.0 plan.
 - Items inside bags are listed but never planned or touched; keys are counted.
 
 ### What may be done to what
@@ -78,8 +88,8 @@ Checked again at execution time, so a stale or crafted link cannot bypass it:
 | Action | Allowed |
 |---|---|
 | keep | any top-level item that is not kept and not OWNED |
-| sell (`clean`) | SELL, GEAR, REVIEW, REFUSED with cached details; never nosell or value 0 |
-| mark | SELL, GEAR, REVIEW, REFUSED with cached details |
+| sell (`clean`) | SELL, GEAR, REVIEW, REFUSED with cached details; never nosell or value 0. GEAR-CANDIDATE only when `cleanSkipCandidates = false`; an id the confirmation screen listed as excluded never |
+| mark | SELL, GEAR-CANDIDATE, GEAR, REVIEW, REFUSED with cached details |
 | unmark | MARKED by you (`user`, `refused by ...`) |
 | dispose | MARKED with cached details |
 
@@ -148,6 +158,9 @@ return { cleanGear = false, actionDelayMs = 500 }
 |---|---|---|
 | `cleanGear` | true | `invclean clean` also offers GEAR (run eqcheck first) |
 | `cleanReview` | true | `invclean clean` also offers REVIEW items |
+| `cleanSkipCandidates` | true | `invclean clean` leaves out GEAR-CANDIDATE (what aard-inveq calls an upgrade or empty-slot candidate) and lists them as excluded. false: offered like GEAR |
+| `inveqTimeoutSec` | 30 | Seconds to wait for aard-inveq's answer; then the 0.4.0 behaviour |
+| `gearLevelMargin` | 0 | > 0: `clean` also leaves out GEAR at most this many levels above your level (GMCP), listed under "Excluded (just above your level)". 0: off |
 | `actionDelayMs` | 300 | Milliseconds between two actions (the sacrifice after its drop is never delayed) |
 | `keyWarnDays` | 3 | Highlight keys with less time left than this |
 | `timeout` | 5 | Seconds to wait for each scan block |
@@ -179,10 +192,11 @@ The 3 s reply timeout for actions is fixed. Unknown keys and wrong types are rep
 | `invclean.messages` | `keepAdded`, `sold`, `valueQuote`, `notInterested`, `dropped`, `notImpressed`, `sacrificed`, `crumbled`, `parse(line)` |
 | `invclean.showskill`, `invclean.invfilter` | Parsers for `showskill` and `inv filter` output |
 | `invclean.capture`, `invclean.scan` | Read-only scan: `invdata`, `keyring data`, `invdata <id>`, `invdetails <id>` |
-| `invclean.rules`, `invclean.classify` | The rules file; `classify(item, details, rules, { marks })` returns `{ category, reason, auto, manual, keeper, time }` |
+| `invclean.rules`, `invclean.classify` | The rules file; `classify(item, details, rules, { marks, candidates })` returns `{ category, reason, auto, manual, keeper, time, candidate }` |
+| `invclean.gear` | The aard-inveq hook: `inveqCandidates({ api, timer, cancelTimer, timeout }, cb)` → `{ available, reason }` or `{ available, byId, count, unchecked }`; `convert`, `inveqBusy`, `unavailableLine`, `describe` |
 | `invclean.cache` | The `invdetails` cache |
 | `invclean.marks` | `marks.lua`: `markDispose`, `markRefused`, `remove`, `cleanup(scan)`, `syncAuto`, `summary`, `load`, `save` |
-| `invclean.actions` | `build(kind, id)` (the only maker of a mutating command), `isAllowed`, `check`, `revalidate`, `autoMarks`, `judge`, `candidates` / `prepare` (clean, dispose, markall), `checkPending`, `confirmLines` |
+| `invclean.actions` | `build(kind, id)` (the only maker of a mutating command), `isAllowed`, `check`, `revalidate`, `autoMarks`, `judge`, `candidates` / `prepare` (clean, dispose, markall; clean's exclusions), `pendingCtx`, `checkPending`, `confirmLines` |
 | `invclean.execute` | The action queue: `run(steps, check, onDone)`, `feed(line)`, `stop()`; `summary`, `verify` |
 | `invclean.actionlog` | `actions.log` and `unknown-replies.txt` |
 | `invclean.plan`, `invclean.report`, `invclean.screen` | The plan, the report, screen decisions |

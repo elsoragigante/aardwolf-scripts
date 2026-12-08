@@ -6,8 +6,8 @@ Mudlet (Lua) scripts for [Aardwolf](https://www.aardwolf.com/). Each script fami
 
 | Folder | What it does |
 |---|---|
-| [`aard-inveq/`](aard-inveq/README.md) | `eqcheck`: compares carried equipment with worn equipment and lists upgrades and items for empty slots |
-| [`aard-invclean/`](aard-invclean/README.md) | `invclean`: inventory report, `invdetails` deep scan with a cache, `invclean plan` driven by a rules file, and the cleanup loop: keep, clean (sell only) at a shop, mark what shops refuse, one bulk dispose; every command by object id, confirmed, re-checked, stopped on any unknown reply. 0.4.0 (by-id keep/sell/drop/sacrifice checked in Mudlet; 0.4.0 itself not yet) |
+| [`aard-inveq/`](aard-inveq/README.md) | `eqcheck`: compares carried equipment with worn equipment and lists upgrades and items for empty slots. 0.5.0: a small read-only API (`inveq.api.getCandidates`, [`docs/api.md`](aard-inveq/docs/api.md)) other packages can ask which carried items are upgrades (0.5.0 not yet run in Mudlet) |
+| [`aard-invclean/`](aard-invclean/README.md) | `invclean`: inventory report, `invdetails` deep scan with a cache, `invclean plan` driven by a rules file, and the cleanup loop: keep, clean (sell only) at a shop, mark what shops refuse, one bulk dispose; every command by object id, confirmed, re-checked, stopped on any unknown reply. 0.5.0: asks aard-inveq (when installed) which gear is an upgrade or fits an empty slot, and `clean` leaves those items alone. By-id keep/sell/drop/sacrifice and a 0.4.0 plan and clean checked in Mudlet; 0.5.0 not yet |
 | [`aard-baseui/`](aard-baseui/README.md) | An edited copy of the script from Mudlet's base UI with an Aardwolf text map panel, packaged so it can be edited in the repository and rebuilt |
 
 ## How the repository is organized

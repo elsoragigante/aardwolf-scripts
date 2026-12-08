@@ -15,6 +15,7 @@ A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, s
 - Done (Session 2, 0.2.0): `invclean deep` (`invdetails <id>` for unkept items that need it, cached), the rules file, `classify()`, and `invclean plan`, a dry run.
 - Done (Session 3, 0.3.0): the first mutating commands, by object id only (`sell/keep/drop/sacrifice <id>`): plan links, `invclean sell|dispose|confirm|cancel|keep <id>|log|refused`, revalidation, the executor that stops on any unexpected reply, the shop-refused list, `actions.log`.
 - Done (0.4.0, the workflow rework): `marks.lua` (disposal marks with a reason, shop refusals), categories MARKED and REFUSED replacing DISPOSE, `invclean clean` (sell only), `invclean dispose` (all marked items), `mark` / `unmark` / `marks`, plan top links. In Mudlet so far: `invclean plan` and an 8-item `invclean clean` / `[confirm]` at Xena's, all sold and verified (fixture 14).
+- Done (Session 4, 0.5.0): the optional hook to aard-inveq. aard-inveq 0.5.0 publishes `inveq.api.getCandidates` (its `docs/api.md`); `invclean.gear` calls it; category GEAR-CANDIDATE; `clean` leaves those items out (`cleanSkipCandidates`) and lists them as excluded; optional `gearLevelMargin`. Fixture 15 is the user's eqcheck that listed three long swords 0.4.0's `clean` then sold. Not yet run in Mudlet (checklist in `docs/mudlet.md`).
 - 0.3.0 in Mudlet (fixtures 10, 11, 13): plan links, a `[keep]` click, a `[sell]` click and an `invclean dispose` / `confirm` batch all sent the right by-id commands. The dispose stopped on the then-unknown rewarded-sacrifice reply (the suit was gone); that reply is accepted now. Remaining checklist steps (batch confirm/cancel, dispose, refusal, stop, log, uninstall) are in `docs/mudlet.md`.
 
 ## Decisions from the user (keep them)
@@ -26,6 +27,7 @@ A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, s
 ## Boundaries
 - Repository-wide conventions are in `../CLAUDE.md` (layout, prefixes, recorder first). Work only inside `aard-invclean/`.
 - Self-contained: code reused from aard-inveq (colors, util, config helpers, capture, scan, screen, glue, build tool, fakemudlet) is COPIED here. Never `require` across packages.
+- The one link to aard-inveq (0.5.0) is its public API, reached at call time through the `inveq` global inside `pcall` (`invclean.gear`, `inveqApi()` in the glue). Missing, wrong `api.version` (must be 1), an error or a timeout all mean "not available": one line, then 0.4.0 behaviour. Never read anything else of inveq's. Session 4 touched aard-inveq for the API only; its rules are in `../aard-inveq/CLAUDE.md` and `../aard-inveq/docs/api.md`.
 - `fixtures/` holds real captures. Don't edit them. To cover a case they lack, put a synthetic line in the test itself. Unknown formats (listed in `docs/formats.md` under Unconfirmed): ask the user for a capture.
 
 ## Exceptions agreed with the user
@@ -71,6 +73,8 @@ A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, s
 - Rule 5: the reply is the lines after the command up to the next prompt; a bare prompt before any reply line is skipped, a reply may start on the prompt's own line (fixture 07). `actions.judge` accepts exactly one expected line naming the item (count 1) and nothing else (keep: its NOTE paragraph). Channel/market lines inside a reply therefore stop the queue: deliberately strict.
 - The glue feeds the executor a line only if it was already waiting before the line arrived: a scan that ends on `{/invdata}` and starts an action must not hand that line to the action as its reply (a real bug the glue tests found).
 - No scan is started while actions run (`scanThen` / `invclean.start` refuse), so replies cannot interleave.
+- **Serialization with aard-inveq (0.5.0):** `plan` and `clean` ask inveq first and start invclean's own scan only after its answer or after `inveqTimeoutSec` (30 s). While waiting (`invclean.gearWait`), every command that would scan refuses ("waiting for aard-inveq"); `invclean stop` ends the wait and ignores the late answer. No invclean scan starts while `inveq.api.isBusy()` is true (`blocked()` in the glue, used by `preflight`, `busy`, `scanThen`, `start`). inveq's reads (wearable, eqdata, compare, invdata) are sent by inveq and are not invclean sends: invclean's own sends are still the eight forms (`test_safety.lua`).
+- **GEAR-CANDIDATE can never be sold by `clean` unless the user turns `cleanSkipCandidates` off:** `check("sell")` refuses the category without `sellCandidates`, which only a clean batch with that setting off carries; the pending batch stores its exclusions (`excludedIds`) and its inveq list, and `actions.pendingCtx` applies them at confirm and before every step whatever the caller passes, so a stale link, a crafted `invclean.click("sell", id)` or a tampered list fails revalidation. keep and mark of a candidate are allowed (explicit user actions). The last available inveq answer (`invclean.gearInfo`) is used for every classification (plan links, dispose, refreshMarks): an id is one object, so an old list can only protect; an unavailable answer clears it.
 - Shop refusals are stored by id in `marks.lua` (kind "refused"); `classify` shows them as REFUSED, which `clean` still offers.
 
 ### Earlier notes (still true)
@@ -83,7 +87,7 @@ A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, s
 - **CONSUMABLE exists because the user's Academy potions are flagged `nosell`.** Never let a `nosell` flag (or any mark or disposeNames rule) push a consumable into MARKED: the consumable check comes before every mark, and tests (`test_classify.lua`, "HAZARD" and the marks test; `test_actions_glue.lua`, "the nosell potion is CONSUMABLE, never marked") hold it there.
 - The deep scan stops at the first timeout or reply-id mismatch, so a late reply can never be stored under the wrong item. The plan shows the rest as UNKNOWN.
 
-## Classification order (invclean.classify, 0.4.0)
+## Classification order (invclean.classify, 0.5.0)
 First match wins:
 1. flag K → KEPT
 2. clean name in `protectNames` → PROTECTED
@@ -93,6 +97,7 @@ First match wins:
 6. needed details (see `needsDetails`) but none → UNKNOWN "no details"
 7. type in `consumableTypes` → CONSUMABLE (never sold, marked or disposed)
 8. a stored manual dispose mark (reason "user" or "refused by <keeper>") → MARKED
+8b. (0.5.0) aard-inveq names the id as an upgrade or empty-slot candidate (`ctx.candidates`) → GEAR-CANDIDATE "upgrade for <slot> (+N)" / "fills empty <slot>"
 9. details flag `nosell` → MARKED "nosell" (automatic)
 10. details value 0 → MARKED "value 0" (automatic)
 11. `sellNames` → SELL
@@ -101,6 +106,8 @@ First match wins:
 14. type in `gearTypes` → GEAR (gearPolicy "review") or SELL (gearPolicy "sell")
 15. type in `sellTypes` → SELL
 16. anything else (normally `reviewTypes`) → REVIEW
+
+0.5.0: GEAR-CANDIDATE sits right after the manual mark, so an explicit "mark for disposal" still wins, but nosell / value 0 / sellNames / disposeNames / a refusal / gearPolicy "sell" can no longer turn an item inveq wants into something clean sells or dispose takes. It does not require `gearTypes` (whatever inveq lists is wearable). UNKNOWN (no details) still comes first. In the plan its section ("GEAR - inveq upgrade / empty-slot candidates") is shown only when inveq answered; the category order is SELL, GEAR-CANDIDATE, GEAR, REVIEW, ...
 
 Changes from 0.3.0: DISPOSE is gone (MARKED and REFUSED replace it). Consumables moved before the name rules: a `sellNames` or `disposeNames` match on a potion no longer makes it SELL or DISPOSE; it stays CONSUMABLE (stricter). nosell / value 0 come before `sellNames` (such an item can never be sold, so no sell is attempted). An automatic reason stored in `marks.lua` is ignored by `classify`; automatic marks are re-derived from details and rules on every scan. `needsDetails(item)`: unkept, not protected by name or type, not a consumable type. Only top-level items are classified; bag contents and keys are never planned.
 
@@ -113,7 +120,7 @@ Changes from 0.3.0: DISPOSE is gone (MARKED and REFUSED replace it). Consumables
 - Corrupt or unreadable file: one warning line, start empty; rewritten on the next change. `invclean marks clear` needs `invclean marks clear confirm`.
 
 ## Batches (invclean.actions.prepare)
-- `clean`: action sell; SELL + REFUSED, plus GEAR (`cleanGear`, default true) and REVIEW (`cleanReview`, default true). Confirmation screen grouped by category, list value total (not the shop price), the eqcheck reminder only when gear is in it.
+- `clean`: action sell; SELL + REFUSED, plus GEAR (`cleanGear`, default true) and REVIEW (`cleanReview`, default true); GEAR-CANDIDATE only with `cleanSkipCandidates = false`. Confirmation screen grouped by category, list value total (not the shop price), then "Excluded (inveq says these may be upgrades): N" and "Excluded (just above your level): N" (`gearLevelMargin` > 0 and a GMCP level) with name, level and id. The eqcheck reminder: none when inveq answered and candidates are skipped; two `!! ... !!` lines when inveq was not available and gear is in the list; the plain line otherwise.
 - `dispose`: action dispose (drop, then sacrifice); every MARKED item.
 - `markall`: action mark (local); every REFUSED item. Opened by `[mark all N for disposal]`; confirm writes marks only.
 - One pending list at a time; 60 s expiry; any fresh scan that shows a change to one of its items cancels it; confirm re-scans and cancels the whole list if any item fails (nothing sent).
@@ -125,5 +132,6 @@ Changes from 0.3.0: DISPOSE is gone (MARKED and REFUSED replace it). Consumables
 - ~~**Session 2:** deep scan via `invdetails` with a cache; classify every unkept item; a rules file; `invclean plan`, a dry run.~~ Done in 0.2.0.
 - ~~**Session 3:** by-id actions (sell, keep, drop + sacrifice) with links, confirmation, revalidation, stop-on-anomaly, logs, shop-refused list.~~ Done in 0.3.0. Owned items (destroy) stay manual for good.
 - ~~**Workflow rework:** marks, clean (sell only), REFUSED, MARKED, bulk dispose.~~ Done in 0.4.0.
-- **Session 4:** optional hook to aard-inveq. Add a small public function in aard-inveq (e.g. inveq.upgradeIds(callback)) that returns the object ids it currently considers upgrade or empty-slot candidates; aard-invclean uses it when present: GEAR that is an upgrade gets [keep][wear-hint], GEAR that is not an upgrade is offered by `clean` (today all GEAR is, when `cleanGear` is true). Must degrade gracefully when aard-inveq is not installed. (This session will touch aard-inveq; version bump and tests there.)
-- **Session 5:** consumables dashboard (potions/pills/food grouped by effect, spell names via showskill with a cache file), low-stock warnings, key expiry alerts, polish.
+- ~~**Session 4:** optional hook to aard-inveq (`inveq.api.getCandidates`; GEAR-CANDIDATE kept out of `clean`).~~ Done in 0.5.0 (aard-inveq 0.5.0 too).
+- **Session 5:** consumables dashboard: potions, pills and food grouped by effect, spell names via `showskill` with a cache file, low-stock warnings, key expiry alerts.
+- **Later candidate:** stash kept items into a bag with `put <id> <bag id>`. This needs the allowlist extended deliberately (a ninth form, its own builder rule, safety tests and the user's go-ahead); today `put` is forbidden.
