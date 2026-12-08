@@ -32,6 +32,32 @@ Confirmed: the game accepts putting a KEPT item into a bag, the K flag is still 
 So container moves do NOT change the keep flag.
 Also shows: `{invdata <id>}` rows include the K flag; a bag's contents appear in `{invdata <bag id>}` only, not in plain `invdata`.
 
+## invmon_02_loot_pickup.txt
+
+Killing a lizardman hunter with invmon on and autoloot: two items looted, then the corpse autosacrificed.
+
+Observed facts:
+
+- Action 4 (added to inventory) is real: for each looted item the game prints `{invitem}<row>` (name WITHOUT
+  color codes) THEN `{invmon}4,<id>,-1,-1`, both BEFORE the `You get <item> from the <corpse>.` message.
+- The gold line (`You get 7 gold coins from ...`) and the autosacrifice line produce no tags.
+- The autosacrifice reply `The Foundation gives you 13 gold coins for the earth covered corpse of a lizardman hunter.`
+  has the same shape as a rewarded sacrifice of an item (aard-invclean fixtures 12, 13): a reply parser for a
+  mutating `sacrifice` must match the item NAME, not just the sentence shape.
+
+## Copied from the older packages
+
+Copied unchanged (same file names and numbering) so aard-scripts never reads another package's folder.
+Each family's own `fixtures/README.md` documents them.
+
+| Copy | Original | Used for |
+|---|---|---|
+| `from-invclean/01_batch_listing.txt` | `aard-invclean/fixtures/01_batch_listing.txt` | `{invdata}` (12 rows), `{keyring}` (6 rows) for the seeding replay |
+| `from-invclean/02_batch_details.txt` | `aard-invclean/fixtures/02_batch_details.txt` | `{invdata 3887193971}` (6 rows) |
+| `from-invclean/04_post_hunt_listing.txt` | `aard-invclean/fixtures/04_post_hunt_listing.txt` | parser counts (28 rows) |
+| `from-invclean/07_unkept_and_boots_refusal.txt` | `aard-invclean/fixtures/07_unkept_and_boots_refusal.txt` | parser counts (13 rows, K flags) |
+| `from-inveq/eqdata.txt` | `aard-inveq/fixtures/eqdata.txt` | `{eqdata}` (25 rows) for the seeding replay |
+
 ## Not yet captured
 
-Add events from loot or buying (invmon action 4), drop/sell/give (3), consume (7), vault (9, 10), keyring (11, 12).
+invmon actions 3 (drop/sell/give), 7 (consume), 9/10 (vault), 11/12 (keyring). Their tests are synthetic.
