@@ -4,7 +4,7 @@ Checked on 2026-12-07 against the Mudlet wiki (Manual: Mudlet_Packages, Mudlet_O
 
 ## What the package contains
 
-One script folder `aard-inveq` holding one script `inveq`. The script creates its trigger and its two aliases (`inveq ...`, `eqcheck [deep]`) at run time (`tempRegexTrigger`, `tempAlias`) and keeps their ids in the global `inveq`. Temp items have no names in the editors, so they cannot clash with other packages; the only global is `inveq`, and named event handlers use the user name `inveq`.
+One script folder `aard-inveq` holding one script `inveq`. The script creates its trigger and its two aliases (`inveq ...`, `eqcheck [deep]`) at run time (`tempRegexTrigger`, `tempAlias`) and keeps their ids in the global `inveq`. Temp items have no names in the editors, so they cannot clash with other packages; the only global is `inveq`, and named event handlers use the user name `inveq` (handler names `uninstall`, `level`, `connect`).
 
 ## API use
 
@@ -13,7 +13,8 @@ One script folder `aard-inveq` holding one script `inveq`. The script creates it
 | `tempRegexTrigger("^", code)` | catch-all line trigger | Docs: returns an id; the docs' own example uses `"^"` to match every line |
 | `killTrigger(id)` | teardown | Docs: true, or false if gone |
 | `line` | current line in the trigger | Docs |
-| `deleteLine()` | hide captured lines | Docs: "purely visual - triggers will still fire on the line". Also: text `echo()`ed while a line is processed is appended to that line and is lost if the line is deleted (seen in the first real test: the scan summary vanished). Output from triggers and timers is therefore printed from a `tempTimer(0, ...)` |
+| `deleteLine()` | hide captured lines and, while busy, bare prompts | Docs: "purely visual - triggers will still fire on the line". Also: text `echo()`ed while a line is processed is appended to that line and is lost if the line is deleted (seen in the first real test: the scan summary vanished). Output from triggers and timers is therefore printed from a `tempTimer(0, ...)` |
+| `selectString(text, 1)`, `replace("")`, `deselect()` | cut a capture tag (`{eqdata}`) from the prompt's line, keeping the prompt (0.4.0) | UI_Functions docs, read 2026-12-07: `selectString([windowName], text, number_of_match)`, "matched as a substring match" (no regex), "Returns position in line or -1 on error (text not found in line)"; `replace([windowName], with, [keepcolor])` replaces the selection (returns nil and an error when nothing is selected); `deselect([window name])` clears the selection. The docs' `replaceWildcard` is described as `selectString(matches[2], 1)` then `replace(...)`, i.e. the same calls from a trigger. Not documented: `replace("")` with an empty string specifically, so the code only calls `replace` after `selectString` found the text |
 | `tempAlias(regex, code)`, `killAlias(id)`, `matches[2]` | `inveq ...` alias | Docs |
 | `tempTimer(seconds, fn[, repeating])`, `killTimer(id)` | delays, timeouts, recorder tick | Docs: fractional seconds allowed, `repeating` since 4.0 |
 | `send(cmd, false)` | game commands, not echoed | Docs: skips alias matching |
@@ -22,7 +23,9 @@ One script folder `aard-inveq` holding one script `inveq`. The script creates it
 | `getMudletHomeDir()` | profile directory | Docs |
 | `io.open`, `lfs.mkdir` | recordings | `io.open` used in wiki examples; the wiki says Mudlet includes LuaFileSystem, but no page shows `lfs.mkdir` |
 | `registerNamedEventHandler("inveq", "uninstall", "sysUninstallPackage", fn)` | cleanup on uninstall | Docs: same handler name replaces the old one. Falls back to `registerAnonymousEventHandler` on Mudlet versions without it |
-| `deleteNamedEventHandler` | teardown | Docs |
+| `registerNamedEventHandler("inveq", "level", "gmcp.char.status", fn)` | level-up reminder (0.4.0) | Mudlet source (`src/TLuaInterpreter.cpp`, `parseJSON`, development branch, read 2026-12-07): the decoded message is stored in the `gmcp` table first, then events are raised for each part of the name, `gmcp.char` and then `gmcp.char.status`, with the server's case kept (no lowercasing of event names or table keys). Aardwolf sends `char.status` in lowercase (seen in Session 3) |
+| `registerNamedEventHandler("inveq", "connect", "sysConnectionEvent", fn)` | forget the level on a new connection, so the login is not taken for a level-up | Event_Engine docs: "Raised when the profile becomes connected to a MUD", before GMCP is negotiated |
+| `deleteNamedEventHandler(user, name)` | teardown, for each of the three handlers | Docs: returns true, or false if it did not exist |
 | `package.preload` / `require` | modules inside the script | Standard Lua 5.1 |
 | `fg(colorName)`, `resetFormat()` | colored report (Session 3) | `resetFormat([windowName])` verbatim in the UI_Functions docs. `fg`: examples `fg("red")`, `fg("gold")` on the wiki; the full signature entry and its C++ source were not read. Names used: white, grey, green, yellow, cyan, red, dim_grey; all present in `color_table` in Mudlet's `src/mudlet-lua/lua/GUIUtils.lua` (read verbatim) |
 | `echoLink(text, command, hint, true)` | optional `[wear]` links (`links = true`) | Mudlet source `src/TLuaInterpreterUI.cpp` (development branch, read verbatim): `echoLink([windowName], text, command, hint, [useCurrentFormat])`; hint is required; command is a string of Lua code or a function; with four arguments a boolean fourth is the format flag. The package passes a Lua string `send("wear <id>", false)` |
@@ -58,6 +61,9 @@ The manual checklist passed:
 - GMCP: Mudlet fills `gmcp.char` on this profile without any setup. Keys are lowercase as Aardwolf sends them: `gmcp.char.status.level` and `gmcp.char.base.level` (both 28). `inveq level` reports `gmcp.char.status.level`. Also present: `char.base` (tier, remorts), `char.stats`, `char.maxstats`, `char.vitals`, `char.worth`.
 
 ## Still not verified
+
+- Session 4: cutting `{eqdata}` from the prompt's line with `selectString`/`replace("")` inside the catch-all trigger (documented calls, not yet run in Mudlet). Hiding bare prompts with `deleteLine()` while busy: with GA, whether Mudlet ever runs triggers on a prompt that is later joined by more text on the same screen line.
+- Session 4: the level-up reminder on a real level gain (needs a level up), and that no reminder appears on login.
 
 - Session 3: that a literal `<` or `>` in item names prints correctly (the report uses `echo`, not `cecho`, so no tag parsing should happen).
 - Whether Aardwolf's level limit for wearing matches `char.status.level` exactly (tier or remort bonuses). `eqcheck deep` drops items above that level; `inveq level` shows which level it uses.

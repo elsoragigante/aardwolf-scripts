@@ -118,6 +118,10 @@ The `<text>` is a description, not the slot keyword (`second` reads "dual wielde
 
 The prompt line `[833/833hp 609/609mn 957/957mv 0qt 954tnl] >` can appear before, after, or between blocks.
 
+## `compare <slot> wearable containers`
+
+**Unknown.** The `containers` argument (items inside carried bags) has not been captured. `includeBags` waits for `fixtures/compare_body_containers.txt` (record it with `inveq record compare body wearable containers`).
+
 ## `compare set all`
 
 ```

@@ -272,7 +272,7 @@ M.HELP = {
   "  inveq scan            compare every occupied slot (wearable, eqdata, compares, invdata)",
   "  inveq scan refresh    the same, re-reading the wearable table",
   "  inveq stop            abort a running scan, eqcheck or recording",
-  "  inveq debug on|off    show captured lines instead of hiding them",
+  "  inveq debug on|off    show everything (captured lines, prompts, tags) instead of hiding them",
   "  inveq record <cmd>    send <cmd> and save its raw output to a file",
   "  inveq help            this list",
   "Settings: aard-inveq-data/config.lua in the profile folder (see the README).",
