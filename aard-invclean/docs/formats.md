@@ -1,0 +1,143 @@
+# Aardwolf output formats (aard-invclean)
+
+Everything here was read from the captures in `fixtures/` (one level 28 character, Mudlet console, December 2026). `fixtures/README.md` maps the files. Anything under **Unconfirmed** is a reading that fits the captures but has not been checked: don't build decisions on it without more captures.
+
+## Prompt
+
+```
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > 
+```
+
+Lua pattern `^%[%d+/%d+hp .-%] >` (`config.promptPattern`). The prompt has no newline, so the next output often starts on the same line after `> ` (`[...] > {keyring}`, `[...] >      (Glow) (Hum) ... (1)`). Every parser strips a leading prompt first (`util.stripPrompt`).
+
+## Color codes
+
+Item names in `invdata`/`keyring` rows carry Aardwolf color codes. `invclean.colors.strip` (copied from aard-inveq) removes them:
+
+| Code | Meaning | Seen |
+|---|---|---|
+| `@x` + 1-3 digits | xterm 256 color | `@x226`, `@x048` |
+| `@` + letter | basic color | `@W`, `@w`, `@C`, `@c`, `@G`, `@g`, `@Y`, `@R`, `@M`, `@D` |
+| `@@` | literal `@` | not seen; handled |
+
+## `invdata`, `invdata <id>`, `keyring data` (and `eqdata`)
+
+```
+{invdata}
+3997374231,NK,@WDaily Blessing @CCampaign Reset Token@w,1,6,1,-1,-1
+3887193971,GH,@RVladia's @WShopping Bag@w,1,11,0,-1,-1
+{/invdata}
+{invdata 3887193971}
+3996271343,NGH,@x226x|| @x048A MAGIC SCHOOL BUS @x226||x@w,1,20,1,-1,-1
+{/invdata}
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > {keyring}
+4000542722,,a small golden key,1,13,0,-1,1194215
+{/keyring}
+```
+
+Parser: `invclean.itemdata` (`parse`, `parseLine`, `parseTag`, `find`).
+
+- Opening tags: `{invdata}`, `{invdata <container id>}`, `{keyring}`, `{eqdata}`. Closing: `{/invdata}` (also after a container listing: the id is not repeated), `{/keyring}`, `{/eqdata}`. An opening tag can follow a prompt on the same line.
+- Row: `objectid,flags,itemname,level,type,unique,wear-loc,timer`. The first two fields are read from the left and the last five from the right; everything between is the name, so commas in names survive.
+- **flags**: letters, possibly empty. From `help invdata`: N Nolocate, K Kept, M Magical, C Cursed, H Humming, I Invis, G Glowing; temporary E Envenomed, T Tempered, W Weakened. Seen: N, K, G, H. Sellability, ownership and `nosell` are **not** in these flags (only in `invdetails`).
+- **name**: with color codes (`rawName`), cleaned (`name`). `||` appears inside a name (the magic school bus).
+- **type**: number; names from `help invdata` (`itemdata.TYPE_NAMES`): 1 Light, 2 Scroll, 3 Wand, 4 Stave, 5 Weapon, 6 Treasure, 7 Armor, 8 Potion, 9 Furniture, 10 Trash, 11 Container, 12 Drink Container, 13 Key, 14 Food, 15 Boat, 16 Mob Corpse, 17 Player Corpse, 18 Fountain, 19 Pill, 20 Portal, 21 Beacon, 22 Gift Card, 23 Unused, 24 Raw Material, 25 Campfire, 26 Forge, 27 Runestone. Unknown numbers become `Type N`.
+- **unique**: 1 or 0. **wear-loc**: -1 when not worn. **timer**: seconds until the item crumbles, -1 for none. Keys carry timers (e.g. 1194215 s = 13 d 19:43).
+- One row per object: `inv` shows `( 2) name`, `invdata` two rows. Same-name items of different levels are separate rows.
+- **Keys are not in `invdata`**; `keyring data` lists them (type 13).
+- Items inside a container are listed only by `invdata <container id>`; their rows carry no marker of the container, so the parser sets `containerId` from the opening tag.
+
+Seen counts: 01 `{invdata}` 12 rows (types: 6 ×2, 8 ×6, 11 ×1, 14 ×2, 15 ×1), 01 `{keyring}` 6, 02 `{invdata 3887193971}` 6, 04 `{invdata}` 28, 07 `{invdata}` 13.
+
+## `invdetails <id>`
+
+```
+{invdetails}
+{invheader}4001833296|22|Armor|22|20|legs|magic, anti-evil, v3||||2|||10
+{statmod}Intelligence|1
+{statmod}Mana|5
+{/invdetails}
+```
+
+Parser: `invclean.invdetails` (`parse`, `parseBlock`, `parseHeader`, `timerSeconds`). Not sent by Session 1.
+
+`{invheader}` split on `|` keeping empty fields. **14 fields in every capture**, one more reserved field than `help invdetails` lists:
+
+| # | Field | Notes |
+|---|---|---|
+| 1 | object id | |
+| 2 | level | |
+| 3 | type name | `Potion`, `Food`, `Container`, `Key`, `Treasure`, `Trash`, `Armor` |
+| 4 | value | gold; the bag is 2000, the training boots 0 |
+| 5 | weight | |
+| 6 | wear location | `legs`, `feet`, `hold`, ...; empty when not wearable |
+| 7 | flags | `", "` separated words: hum, glow, magic, nosell, burn-proof, v3, searchable, anti-evil, unique, held, nolocate, solidified, resonated, illuminated, nosteal, noreown, staticchecked, luasec, auctioned, onkeyring |
+| 8 | owner | `Redmond` on the treasure token; empty otherwise |
+| 9 | fromclan | `The Wolf Administration` on the token |
+| 10 | timer | text: `Expires in 7 days and 14:08:31` (converted to seconds when it matches; else kept as `timerText` only) |
+| 11 | reserved1 | `2` on the suit armor, `1` on the training boots, empty elsewhere. Meaning unknown: kept, ignored |
+| 12-13 | reserved | always empty |
+| 14 | score | from the user's `compare set` weights (str10 int10 wis15 dex10 con15 luck10 hr5 dr5 dam4) |
+
+Tags after the header:
+
+- `{statmod}<stat name>|<value>`: collected in order (`statmods`) and summed by name (`stats`). Names seen: Intelligence, Mana, Constitution, Hit points, Moves, Hit roll, Strength.
+- `{spells}a|b|c|d|e|f|g`: seven integers, kept raw (`spells.raw`). See Unconfirmed.
+- `{container}a|b|c|d|e|f|g`: seven integers, kept raw (`container.raw`). See Unconfirmed.
+- `{food}N`: one number, kept raw (`food.raw`). Meaning unknown.
+- Any other tag is kept as `{ tag, body }` in `other`, never an error. Keys, trash, treasure and armor without stats have no tag.
+
+## Messages
+
+Parser: `invclean.messages` (one function per message; `parse(line)` tries them all). A leading prompt is ignored. Not acted on in Session 1.
+
+| Message | Function | Result |
+|---|---|---|
+| `Keep status added to Vladia's Shopping Bag.` / `Keep status added to 2 * Master of Riddles.` | `keepAdded` | count, name |
+| `You sell a bright red ball to Master Weaponsmith Xena for 1 gold.` / `You sell 3 * a businesslike skirt to ... for 28 gold.` | `sold` | count, name, keeper, gold |
+| `Master Weaponsmith Xena tells you 'I would pay around 11 gold coins for a businesslike skirt.'` (`coin` when 1) | `valueQuote` | keeper, gold, name |
+| `Master Weaponsmith Xena is not interested in Aylorian Academy training boots.` | `notInterested` | keeper, name |
+| `You drop Aylorian Academy training boots.` | `dropped` | count, name |
+| `The Foundation is not impressed with Aylorian Academy training boots.` | `notImpressed` | god (varies per character), name |
+
+- `sold` matches the name up to the **last** ` to `, so an item called "a key to the city" survives; a shopkeeper whose name contains " to " would not.
+- `sell all` stacks by name across levels (`3 * a businesslike skirt` for levels 22, 22 and 19) and prints **nothing** for items it skips (the nosell boots were left silently).
+- `keep` prints a `**NOTE: This is NOT the same as a 'keepflag'...` paragraph after single keeps.
+
+## `showskill <n>`
+
+```
+      Levels for Cure critical (Sn: 24)   (Nofail Spell)
+         Levels for Fly (Sn: 48)   (Spell)
+```
+
+Parser: `invclean.showskill` → `{ sn, name }`. Seen: 24 Cure critical, 48 Fly. 90 = Black Lotus comes from the `potsearch` help (per the fixture notes), not from a `showskill` capture.
+
+## `inv filter <arg>` (and `inv`, `keyring list`, `look in <bag>`)
+
+```
+( 2) (K) (Hum) Academy Healing Potion (1)
+     (Glow) (Hum) Vladia's Shopping Bag (1)
+( 6) ** Items on Keyring **
+No items found with those filter options.
+That is not a valid inventory filter argument. See 'help ifilter'.
+```
+
+Parser: `invclean.invfilter` → `{ status = "ok"|"empty"|"error", rows, keyring, error }`.
+
+- Row: `( N) ` (count) or five spaces (count 1), then prefixes, the name, and ` (level)`.
+- Prefixes removed into `tags`: `(K)`, `(Glow)`, `(Hum)`, `(Nolocate)` (seen), `(Invis)`, `(Magic)` (assumed). Other parenthesised text is part of the name: `(!(Griffon's Blood)!)`.
+- Every filter output ends with `( N) ** Items on Keyring **`, even when nothing matches; it is not a row (`keyring = N`).
+- `No items found with those filter options.` → status `empty`. `That is not a valid inventory filter argument...` → status `error` (seen for `inv filter timers`, although `help ifilter` lists it).
+
+## Unconfirmed
+
+- **`{spells}` reading (TENTATIVE):** `1|20|24|24|24|0|0` read as: field 1 unexplained (always 1), field 2 spell level, fields 3-7 spell numbers with 0 = empty. Fits: healing potion level 20 casting 24 (Cure critical) ×3, black lotus level 10 casting 90 ×3, Griffon's Blood level 1 casting 48 (Fly). The code stores `raw` plus `level`/`spellNumbers` with `tentative = true`.
+- **`{container}` reading (INFERRED):** `300|20|14|6|12|7|80` named capacity, heaviestItem, holding, itemsInside, totalWeight, burden, weightPercent. Only `itemsInside = 6` is confirmed (the bag holds 6 items). Stored as `raw` plus the names, `inferred = true`.
+- `{food}90`: meaning unknown.
+- `{invheader}` field 11 (`reserved1`): meaning unknown.
+- Pills (type 19), wands, staves, scrolls: not captured; their `invdetails` tags are unknown (they will land in `other`).
+- Containers inside containers: not seen. The scan reads only containers found at the top level.
+- Whether `(Invis)` / `(Magic)` prefixes appear in `inv` lists, and in what order.
+- A rewarded sacrifice message, `destroy`, and disposal of owned items: not captured.
+- Whether items inside bags are protected from `sell all` / `drop all`: unknown.

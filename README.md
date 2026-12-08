@@ -7,6 +7,7 @@ Mudlet (Lua) scripts for [Aardwolf](https://www.aardwolf.com/). Each script fami
 | Folder | What it does |
 |---|---|
 | [`aard-inveq/`](aard-inveq/README.md) | `eqcheck`: compares carried equipment with worn equipment and lists upgrades and items for empty slots |
+| [`aard-invclean/`](aard-invclean/README.md) | `invclean`: read-only report of the inventory, the keyring and each container (groups, kept marks, key expiry). Inventory cleanup, Session 1 of a series |
 | [`aard-baseui/`](aard-baseui/README.md) | An edited copy of the script from Mudlet's base UI with an Aardwolf text map panel, packaged so it can be edited in the repository and rebuilt |
 
 ## How the repository is organized
