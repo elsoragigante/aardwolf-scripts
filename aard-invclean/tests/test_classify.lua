@@ -40,11 +40,12 @@ T.test("sellTypes {10}: the ball is SELL; gearPolicy sell: armor is SELL", funct
   check(c, row04(ID.ball), det(ID.ball), r, "REVIEW", "Trash", "ball unaffected by gearPolicy")
 end)
 
-T.test("the nosell training boots (07 row, 08 details) are DISPOSE, not GEAR", function(c)
+T.test("the nosell training boots (07 row, 08 details) are MARKED (nosell, auto), not GEAR", function(c)
   local boots = F.row(F.inv07, ID.boots)
   c.eq(boots.type, 7)
-  check(c, boots, det(ID.boots), rules.defaults(), "DISPOSE", "nosell", "boots")
-  check(c, boots, det(ID.boots), rulesWith{ gearPolicy = "sell" }, "DISPOSE", "nosell", "boots, gearPolicy sell")
+  check(c, boots, det(ID.boots), rules.defaults(), "MARKED", "nosell", "boots")
+  check(c, boots, det(ID.boots), rulesWith{ gearPolicy = "sell" }, "MARKED", "nosell", "boots, gearPolicy sell")
+  check(c, boots, det(ID.boots), rulesWith{ sellNames = { "boots" } }, "MARKED", "nosell", "nosell beats sellNames: it can never be sold")
 end)
 
 T.test("tokens: K is KEPT; without K the unique token is PROTECTED although owned", function(c)
@@ -99,17 +100,17 @@ T.test("held, value 0, name rules, patterns, review types", function(c)
   local held = invdetails.parseBlock({ "{invheader}4100000002|5|Treasure|10|1|hold|held, v3|||||||0" })
   check(c, trinket, held, r, "PROTECTED", "held", "held")
   local zero = invdetails.parseBlock({ "{invheader}4100000002|5|Treasure|0|1||v3|||||||0" })
-  check(c, trinket, zero, r, "DISPOSE", "value 0", "value 0")
+  check(c, trinket, zero, r, "MARKED", "value 0", "value 0")
   local ten = invdetails.parseBlock({ "{invheader}4100000002|5|Treasure|10|1||v3|||||||0" })
   check(c, trinket, ten, r, "REVIEW", "Treasure", "treasure")
-  check(c, trinket, ten, rulesWith{ disposeNames = { "TRINKET" } }, "DISPOSE", "disposeNames 'TRINKET'", "dispose name")
+  check(c, trinket, ten, rulesWith{ disposeNames = { "TRINKET" } }, "MARKED", "rule", "dispose name")
   check(c, trinket, ten, rulesWith{ sellNames = { "pat:^a %a+ trinket$" } }, "SELL",
     "sellNames 'pat:^a %a+ trinket$'", "sell pattern")
   check(c, trinket, ten, rulesWith{ protectNames = { "pat:trinket$" }, sellNames = { "trinket" } },
     "PROTECTED", "protectNames 'pat:trinket$'", "protect beats sell")
-  -- Explicit names beat the consumable step (rule 6 before 7).
-  check(c, row04(ID.griffon), nil, rulesWith{ disposeNames = { "griffon" } }, "DISPOSE",
-    "disposeNames 'griffon'", "explicit dispose of a consumable")
+  -- Consumables come before every mark (0.4.0).
+  check(c, row04(ID.griffon), nil, rulesWith{ disposeNames = { "griffon" } }, "CONSUMABLE",
+    "type Potion", "a disposeNames rule never marks a consumable")
   -- A type in no list is REVIEW.
   local light = itemdata.parseLine("4100000003,,a strange device,5,23,0,-1,-1")
   check(c, light, nil, rulesWith{ protectedTypes = { 11 } }, "UNKNOWN", "no details", "type 23 unprotected, no details")
@@ -138,4 +139,38 @@ T.test("needsDetails: exactly the 16 loot items of fixture 04", function(c)
   local permit = F.row(F.bag02, 3984232537)
   c.eq(classify.needsDetails(permit, r), false, "protected name")
   c.eq(classify.needsDetails(permit, rulesWith{ protectNames = {} }), true, "unprotected trash")
+end)
+
+-- 0.4.0: marks.lua entries (manual dispose marks, shop refusals).
+T.test("marks: manual mark -> MARKED, refusal -> REFUSED, MARKED wins, protections win", function(c)
+  local r = rules.defaults()
+  local skirt, sd = row04(ID.skirt), det(ID.skirt)
+  local key = string.format("%.0f", ID.skirt)
+  local function with(entry) return { marks = { [key] = entry } } end
+  local user = { kind = "dispose", reason = "user", name = skirt.name, level = skirt.level, type = skirt.type }
+  local refused = { kind = "refused", reason = "refused by Xena", keeper = "Xena", time = 5,
+    name = skirt.name, level = skirt.level, type = skirt.type }
+  local v = classify.classify(skirt, sd, r, with(user))
+  c.eq({ v.category, v.reason, v.manual }, { "MARKED", "user", true })
+  v = classify.classify(skirt, sd, r, with(refused))
+  c.eq({ v.category, v.keeper, v.time }, { "REFUSED", "Xena", 5 })
+  local fromRefused = { kind = "dispose", reason = "refused by Xena", keeper = "Xena" }
+  c.eq(classify.classify(skirt, sd, r, with(fromRefused)).category, "MARKED", "MARKED wins over REFUSED")
+  -- sellNames still yields SELL over a remembered refusal.
+  c.eq(classify.classify(skirt, sd, rulesWith{ sellNames = { "skirt" } }, with(refused)).category, "SELL")
+  -- An automatic reason stored in the file is ignored (re-derived from details).
+  c.eq(classify.classify(skirt, sd, r, with({ kind = "dispose", reason = "nosell" })).category, "GEAR")
+  -- Marks never override KEPT, PROTECTED, OWNED, UNKNOWN or CONSUMABLE.
+  local function idKey(item) return string.format("%.0f", item.id) end
+  local function marked(item, d, label, want)
+    local ctx = { marks = { [idKey(item)] = { kind = "dispose", reason = "user" } } }
+    c.eq(classify.classify(item, d, r, ctx).category, want, label)
+  end
+  marked(F.row(F.inv07, ID.griffon), det(ID.griffon), "kept", "KEPT")
+  marked(row04(ID.bag), det(ID.bag), "bag", "PROTECTED")
+  marked(F.with(row04(ID.campaignToken), { flags = {}, unique = 0 }), det(ID.campaignToken), "held token", "PROTECTED")
+  local helmD = require("invclean.invdetails").parseBlock({ "{invheader}4001829148|33|Armor|33|40|head|magic|Someone|||||||1" })
+  marked(row04(ID.jacket), helmD, "owned", "OWNED")
+  marked(row04(ID.healing2), det(ID.healing2), "nosell potion", "CONSUMABLE")
+  marked(skirt, nil, "no details", "UNKNOWN")
 end)

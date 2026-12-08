@@ -91,7 +91,9 @@ T.test("the package script sends only read commands for typed commands without a
     "invclean sell", "invclean sell all", "invclean dispose", "invclean dispose all", "invclean cancel",
     "invclean keep", "invclean keep all", "invclean keep boots", "invclean keep 1;sell all",
     "invclean keep 3887193971 x", "invclean confirm", "invclean log", "invclean refused",
-    "invclean destroy 3997374231", "invclean unkeep 3887193971" }) do
+    "invclean destroy 3997374231", "invclean unkeep 3887193971",
+    "invclean clean", "invclean clean all", "invclean mark 3887193971", "invclean mark all",
+    "invclean unmark 3887193971", "invclean marks", "invclean marks clear", "invclean marks clear confirm" }) do
     fm:input(cmd)
     fm:run()
   end
@@ -125,7 +127,7 @@ T.test("the plan path sends only read commands (fixture 04 inventory, every loot
   fm:run()
   allowedOnly(c, fm.sent, "plan", true)
   local text = table.concat(fm.echoed)
-  c.truthy(string.find(text, "Dry run: nothing was sent except read-only commands.", 1, true), "plan printed")
+  c.truthy(string.find(text, "Read-only: the plan sent nothing but invdata/keyring/invdetails.", 1, true), "plan printed")
 end)
 
 T.test("scan.isAllowed: still exactly the four read commands", function(c)

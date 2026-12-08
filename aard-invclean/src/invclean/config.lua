@@ -33,6 +33,11 @@ M.actionDelayMs = 300
 -- change it.
 M.actionTimeout = 3
 
+-- `invclean clean` (sell only) also offers GEAR / REVIEW items when true.
+-- SELL and REFUSED items are always offered. Run eqcheck first.
+M.cleanGear = true
+M.cleanReview = true
+
 -- Name of the installed Mudlet package (config.lua `mpackage`).
 M.packageName = "aard-invclean"
 
@@ -40,7 +45,7 @@ M.packageName = "aard-invclean"
 M.TYPES = {
   timeout = "number", sendDelay = "number", promptPattern = "string",
   keyWarnDays = "number", deepDelayMs = "number", deepMax = "number",
-  actionDelayMs = "number",
+  actionDelayMs = "number", cleanGear = "boolean", cleanReview = "boolean",
 }
 
 -- Copy known keys of `overrides` into `cfg`. Returns a list of warnings for

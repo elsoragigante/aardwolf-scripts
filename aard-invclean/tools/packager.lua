@@ -7,9 +7,9 @@
 local M = {}
 
 M.PACKAGE = "aard-invclean"
-M.VERSION = "0.3.0"
+M.VERSION = "0.4.0"
 M.AUTHOR = "elsoragigante"
-M.DESCRIPTION = "Aardwolf: inventory report, invdetails deep scan with a cache, a cleanup plan, and confirmed sell/keep/dispose actions by object id (inventory cleanup, Session 3)."
+M.DESCRIPTION = "Aardwolf: inventory cleanup loop: plan, keep, clean (sell only) at a shop, mark what shops refuse, dispose of marked items; every command by object id, confirmed and re-checked (Session 4)."
 
 local function readFile(path)
   local f = assert(io.open(path, "rb"), "cannot read " .. path)

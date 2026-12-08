@@ -198,7 +198,7 @@ T.test("stop, double start, help", function(c)
   fm:input("invclean stop")
   c.truthy(string.find(out(fm), "nothing to stop", 1, true), "nothing to stop")
   fm:input("invclean help")
-  c.truthy(string.find(out(fm), "invclean debug on|off", 1, true), "help")
+  c.truthy(string.find(out(fm), "debug on|off", 1, true), "help")
 end)
 
 T.test("settings file: keyWarnDays loaded, bad keys warned", function(c)

@@ -58,111 +58,115 @@ T.test("build: the only way to make a mutating command; ids digits only", functi
 end)
 
 ---------------------------------------------------------------------------
--- Category matrix.
+-- Category matrix (0.4.0: MARKED and REFUSED).
 
 local function verdictOf(scanResult, ctx, id)
   local item = W.row(scanResult, id)
   local details = ctx.lookup(item)
-  return item, details, classify.classify(item, details, ctx.rules, { refused = ctx.refused })
+  return item, details, actions.verdict(item, details, ctx)
+end
+
+local function key(id) return string.format("%.0f", id) end
+local function refusedMark(name, id)
+  return { kind = "refused", reason = "refused by Xena", keeper = "Xena", time = 100, name = name }
+end
+-- The world plus: the ring refused by Xena, the skirt2 marked by the user.
+local function marksCtx()
+  return W.ctx{ marks = {
+    [key(ID.ring)] = refusedMark("a silver ring"),
+    [key(ID.skirt2)] = { kind = "dispose", reason = "user", name = "a businesslike skirt" },
+  } }
 end
 
 T.test("world: each item lands in the intended category", function(c)
-  local s, ctx = W.scan(), W.ctx()
+  local s, ctx = W.scan(), marksCtx()
   local want = {
-    ball = "SELL", skirt = "GEAR", boots = "DISPOSE", helm = "OWNED", box = "DISPOSE",
+    ball = "SELL", skirt = "GEAR", skirt2 = "MARKED", boots = "MARKED", helm = "OWNED", box = "MARKED",
     pants = "UNKNOWN", potion = "CONSUMABLE", bag = "PROTECTED", token = "KEPT", gem = "PROTECTED",
-    orb = "PROTECTED", permit = "PROTECTED", ring = "REVIEW",
+    orb = "PROTECTED", permit = "PROTECTED", ring = "REFUSED",
   }
   for name, cat in pairs(want) do
     local _, _, v = verdictOf(s, ctx, ID[name])
     c.eq(v.category, cat, name)
   end
+  local _, _, v = verdictOf(s, ctx, ID.boots)
+  c.eq({ v.reason, v.auto }, { "nosell", true })
+  _, _, v = verdictOf(s, ctx, ID.box)
+  c.eq({ v.reason, v.auto }, { "value 0", true })
+  _, _, v = verdictOf(s, ctx, ID.skirt2)
+  c.eq({ v.reason, v.manual }, { "user", true })
 end)
 
--- allowed[kind] per item: K keep, S sell, D dispose.
+-- allowed[kind] per item.
 local MATRIX = {
-  ball    = { keep = true,  sell = true,  dispose = false },  -- SELL
-  skirt   = { keep = true,  sell = true,  dispose = false },  -- GEAR
-  ring    = { keep = true,  sell = true,  dispose = false },  -- REVIEW
-  boots   = { keep = true,  sell = false, dispose = true  },  -- DISPOSE nosell armor
-  box     = { keep = true,  sell = false, dispose = true  },  -- DISPOSE value 0
-  pants   = { keep = true,  sell = false, dispose = false },  -- UNKNOWN (no details)
-  potion  = { keep = true,  sell = false, dispose = false },  -- CONSUMABLE (nosell potion!)
-  bag     = { keep = true,  sell = false, dispose = false },  -- PROTECTED type
-  gem     = { keep = true,  sell = false, dispose = false },  -- PROTECTED unique
-  orb     = { keep = true,  sell = false, dispose = false },  -- PROTECTED held
-  permit  = { keep = true,  sell = false, dispose = false },  -- PROTECTED name
-  helm    = { keep = false, sell = false, dispose = false },  -- OWNED: never
-  token   = { keep = false, sell = false, dispose = false },  -- KEPT
+  ball   = { keep = true,  sell = true,  dispose = false, mark = true,  unmark = false },  -- SELL
+  skirt  = { keep = true,  sell = true,  dispose = false, mark = true,  unmark = false },  -- GEAR
+  ring   = { keep = true,  sell = true,  dispose = false, mark = true,  unmark = false },  -- REFUSED
+  skirt2 = { keep = true,  sell = false, dispose = true,  mark = false, unmark = true  },  -- MARKED user
+  boots  = { keep = true,  sell = false, dispose = true,  mark = false, unmark = false },  -- MARKED nosell
+  box    = { keep = true,  sell = false, dispose = true,  mark = false, unmark = false },  -- MARKED value 0
+  pants  = { keep = true,  sell = false, dispose = false, mark = false, unmark = false },  -- UNKNOWN
+  potion = { keep = true,  sell = false, dispose = false, mark = false, unmark = false },  -- CONSUMABLE (nosell!)
+  bag    = { keep = true,  sell = false, dispose = false, mark = false, unmark = false },  -- PROTECTED type
+  gem    = { keep = true,  sell = false, dispose = false, mark = false, unmark = false },  -- PROTECTED unique
+  orb    = { keep = true,  sell = false, dispose = false, mark = false, unmark = false },  -- PROTECTED held
+  permit = { keep = true,  sell = false, dispose = false, mark = false, unmark = false },  -- PROTECTED name
+  helm   = { keep = false, sell = false, dispose = false, mark = false, unmark = false },  -- OWNED: never
+  token  = { keep = false, sell = false, dispose = false, mark = false, unmark = false },  -- KEPT
 }
 
 T.test("category matrix: action x category", function(c)
-  local s, ctx = W.scan(), W.ctx()
+  local s, ctx = W.scan(), marksCtx()
   for name, want in pairs(MATRIX) do
     local item, details, v = verdictOf(s, ctx, ID[name])
-    for _, kind in ipairs({ "keep", "sell", "dispose" }) do
+    for kind, expected in pairs(want) do
       local ok, why = actions.check(kind, item, details, v)
-      c.eq(ok == true, want[kind], name .. " " .. kind .. " (" .. v.category .. ", " .. tostring(why) .. ")")
+      c.eq(ok == true, expected, name .. " " .. kind .. " (" .. v.category .. ", " .. tostring(why) .. ")")
     end
     c.eq(actions.allowedSet(item, details, v), want, name .. " allowedSet")
   end
 end)
 
-T.test("matrix edges: GEAR/REVIEW nosell or value 0 -> dispose only; sellNames+nosell neither", function(c)
+T.test("matrix edges: forged verdicts cannot override details, flags or the row", function(c)
   local s, ctx = W.scan(), W.ctx()
   local boots, d = verdictOf(s, ctx, ID.boots)
-  for _, cat in ipairs({ "GEAR", "REVIEW" }) do
-    c.eq(actions.check("sell", boots, d, { category = cat }), false, cat .. " nosell sell")
-    c.eq(actions.check("dispose", boots, d, { category = cat }), true, cat .. " nosell dispose")
+  for _, cat in ipairs({ "SELL", "GEAR", "REVIEW", "REFUSED" }) do
+    c.eq(actions.check("sell", boots, d, { category = cat }), false, cat .. " nosell never sold")
   end
   local box, bd = verdictOf(s, ctx, ID.box)
-  c.eq(actions.check("sell", box, bd, { category = "REVIEW" }), false, "value 0 sell")
-  c.eq(actions.check("dispose", box, bd, { category = "REVIEW" }), true, "value 0 dispose")
-  -- SELL by a name rule but nosell: neither sold nor disposed.
-  c.eq(actions.check("sell", boots, d, { category = "SELL" }), false)
-  c.eq(actions.check("dispose", boots, d, { category = "SELL" }), false)
-  -- gearPolicy "sell": nosell armor stays DISPOSE (user decision 1).
-  local r = W.rules()
-  r.gearPolicy = "sell"
-  local v = classify.classify(boots, d, r)
-  c.eq(v.category, "DISPOSE")
-  -- A sellable item missing details is never sold or disposed, even with a forged verdict.
+  c.eq(actions.check("sell", box, bd, { category = "SELL" }), false, "value 0 never sold")
   local skirt = W.row(s, ID.skirt)
-  c.eq(actions.check("sell", skirt, nil, { category = "SELL" }), false, "no details")
-  c.eq(actions.check("dispose", skirt, nil, { category = "DISPOSE" }), false, "no details")
-  -- A forged verdict cannot override what the details and row say.
+  c.eq(actions.check("sell", skirt, nil, { category = "SELL" }), false, "no details: no sell")
+  c.eq(actions.check("dispose", skirt, nil, { category = "MARKED" }), false, "no details: no dispose")
+  c.eq(actions.check("mark", skirt, nil, { category = "GEAR" }), false, "no details: no mark")
   local gem, gd = verdictOf(s, ctx, ID.gem)
-  c.eq(actions.check("sell", gem, gd, { category = "SELL" }), false, "unique")
+  c.eq(actions.check("dispose", gem, gd, { category = "MARKED" }), false, "unique")
   local orb, od = verdictOf(s, ctx, ID.orb)
-  c.eq(actions.check("sell", orb, od, { category = "SELL" }), false, "held")
+  c.eq(actions.check("dispose", orb, od, { category = "MARKED" }), false, "held")
   local helm, hd = verdictOf(s, ctx, ID.helm)
-  for _, k in ipairs({ "keep", "sell", "dispose" }) do
-    c.eq(actions.check(k, helm, hd, { category = "SELL" }), false, "owner " .. k)
+  for _, k in ipairs({ "keep", "sell", "dispose", "mark", "unmark" }) do
+    c.eq(actions.check(k, helm, hd, { category = "MARKED", manual = true }), false, "owner " .. k)
   end
   local token = W.row(s, ID.token)
-  for _, k in ipairs({ "keep", "sell", "dispose" }) do
-    c.eq(actions.check(k, token, d, { category = "SELL" }), false, "kept " .. k)
+  for _, k in ipairs({ "keep", "sell", "dispose", "mark", "unmark" }) do
+    c.eq(actions.check(k, token, d, { category = "MARKED", manual = true }), false, "kept " .. k)
   end
-  -- Items in bags: never.
   local earring = W.rowsOf(W.BAG_ROWS, ID.bag)[1]
-  for _, k in ipairs({ "keep", "sell", "dispose" }) do
-    c.eq(actions.check(k, earring, W.details()[ID.earring], { category = "REVIEW" }), false, "bag " .. k)
+  for _, k in ipairs({ "keep", "sell", "dispose", "mark" }) do
+    c.eq(actions.check(k, earring, W.details()[ID.earring], { category = "MARKED", manual = true }), false, "bag " .. k)
   end
+  c.eq(actions.check("unmark", boots, d, { category = "MARKED", reason = "nosell", auto = true }), false,
+    "automatic marks cannot be undone")
 end)
 
-T.test("shop refused: SELL becomes DISPOSE 'shop refused'; consumables untouched", function(c)
-  local s = W.scan()
-  local ctx = W.ctx{ refused = { ["4100000011"] = true, ["4100000012"] = true, ["4100000019"] = true } }
-  local ball, bd, v = verdictOf(s, ctx, ID.ball)
-  c.eq(v, { category = "DISPOSE", reason = "shop refused" })
-  c.eq(actions.check("sell", ball, bd, v), false)
-  c.eq(actions.check("dispose", ball, bd, v), true)
-  local _, _, sv = verdictOf(s, ctx, ID.skirt)
-  c.eq(sv.category, "DISPOSE", "refused gear")
-  local _, _, pv = verdictOf(s, ctx, ID.potion)
-  c.eq(pv.category, "CONSUMABLE", "a refused id never turns a consumable into DISPOSE")
-  local _, _, tv = verdictOf(s, W.ctx{ refused = { ["4100000025"] = true } }, ID.token)
-  c.eq(tv.category, "KEPT", "kept wins")
+T.test("auto marks: nosell, value 0, disposeNames; never protected, kept, owned, consumable", function(c)
+  local r = W.rules()
+  r.disposeNames = { "silver ring", "healing potion", "gilded helm", "reset token", "rare gem" }
+  local auto = actions.autoMarks(W.scan(), W.ctx{ rules = r })
+  local got = {}
+  for id, a in pairs(auto) do got[#got + 1] = id .. " " .. a.reason end
+  table.sort(got)
+  c.eq(got, { "4100000015 nosell", "4100000017 value 0", "4100000029 rule" })
 end)
 
 ---------------------------------------------------------------------------
@@ -203,34 +207,35 @@ T.test("revalidate: ok, missing, renamed, re-levelled, retyped, now kept, now in
     c.eq(r, nil, case[1])
     c.truthy(why and string.find(why, case[3], 1, true), case[1] .. ": " .. tostring(why))
   end
-  -- Owned now (details changed), no details any more, shop refused now.
   local d = W.details()
   d[ID.ball] = require("invclean.invdetails").parseBlock({ "{invheader}4100000011|3|Trash|3|20||v3|Someone||||||0" })
   local r, why = actions.revalidate("sell", target, s, W.ctx{ details = d })
-  c.eq(r, nil)
-  c.truthy(string.find(why, "owned", 1, true), why)
+  c.truthy(r == nil and string.find(why, "owned", 1, true), tostring(why))
   d[ID.ball] = nil
   r, why = actions.revalidate("sell", target, s, W.ctx{ details = d })
   c.truthy(r == nil and string.find(why, "UNKNOWN", 1, true), tostring(why))
-  r, why = actions.revalidate("sell", target, s, W.ctx{ refused = { ["4100000011"] = true } })
-  c.truthy(r == nil and string.find(why, "DISPOSE", 1, true), tostring(why))
+  -- Marked meanwhile: no longer sellable; a dispose of it is fine.
+  local m = { [key(ID.ball)] = { kind = "dispose", reason = "user" } }
+  r, why = actions.revalidate("sell", target, s, W.ctx{ marks = m })
+  c.truthy(r == nil and string.find(why, "MARKED", 1, true), tostring(why))
+  c.truthy(actions.revalidate("dispose", target, s, W.ctx{ marks = m }), "dispose a marked item")
 end)
 
 T.test("revalidate: a stale or crafted target cannot bypass the fresh classification", function(c)
   local s, ctx = W.scan(), W.ctx()
-  -- A link carrying the helm's id (OWNED) for sell, dispose, keep.
-  for _, k in ipairs({ "sell", "dispose", "keep" }) do
+  for _, k in ipairs({ "sell", "dispose", "keep", "mark" }) do
     c.eq(actions.revalidate(k, snap(s, ID.helm), s, ctx), nil, "owned " .. k)
   end
-  c.eq(actions.revalidate("sell", snap(s, ID.potion), s, ctx), nil, "consumable sell")
-  c.eq(actions.revalidate("dispose", snap(s, ID.potion), s, ctx), nil, "consumable dispose")
+  for _, k in ipairs({ "sell", "dispose", "mark", "unmark" }) do
+    c.eq(actions.revalidate(k, snap(s, ID.potion), s, ctx), nil, "consumable " .. k)
+  end
   c.truthy(actions.revalidate("keep", snap(s, ID.potion), s, ctx), "consumable keep is fine")
   c.eq(actions.revalidate("sell", snap(s, ID.pants), s, ctx), nil, "unknown sell")
-  c.eq(actions.revalidate("dispose", snap(s, ID.ball), s, ctx), nil, "SELL item cannot be disposed")
+  c.eq(actions.revalidate("mark", snap(s, ID.pants), s, ctx), nil, "unknown mark")
+  c.eq(actions.revalidate("dispose", snap(s, ID.ball), s, ctx), nil, "an unmarked item cannot be disposed")
   c.eq(actions.revalidate("sell", snap(s, ID.boots), s, ctx), nil, "nosell cannot be sold")
-  -- A snapshot whose name matches but whose id is a bag item.
+  c.eq(actions.revalidate("unmark", snap(s, ID.boots), s, ctx), nil, "auto mark cannot be unmarked")
   c.eq(actions.revalidate("keep", { id = ID.earring }, s, ctx), nil, "bag item")
-  -- Ids: exact digits only.
   c.eq(actions.revalidate("keep", { id = "04100000011" }, s, ctx), nil, "leading zero is not the id")
   c.eq(actions.revalidate("keep", { id = "all" }, s, ctx), nil)
   c.eq(actions.revalidate("keep", { id = "4100000011" }, nil, ctx), nil, "no fresh scan")
@@ -282,27 +287,47 @@ T.test("judge: expected replies only (lines from fixtures 06-08)", function(c)
 end)
 
 ---------------------------------------------------------------------------
--- Pending batches.
+-- Batches: clean (sell only), dispose (marked), markall (local).
 
-T.test("prepare: the SELL / DISPOSE items that pass the checks; total list value", function(c)
-  local s, ctx = W.scan(), W.ctx()
-  local p = actions.prepare("sell", s, ctx, 100)
-  c.eq(#p.targets, 1)
-  c.eq(p.targets[1].id, ID.ball)
-  c.eq(p.total, 3)
-  local d = actions.prepare("dispose", s, ctx, 100)
-  local ids = {}
-  for _, t in ipairs(d.targets) do ids[#ids + 1] = t.id end
-  c.eq(ids, { ID.boots, ID.box }, "boots and box; never the potion, helm, or anything in the bag")
-  -- Nothing eligible: nil and a reason.
-  local none, why = actions.prepare("sell", W.scan({ W.ROWS[2] }), ctx, 100)
-  c.eq(none, nil)
-  c.truthy(string.find(why, "nothing eligible", 1, true), why)
-  c.eq(actions.prepare("destroy", s, ctx, 100), nil)
-  -- gearPolicy "sell" makes the skirts SELL too.
-  local r = W.rules()
-  r.gearPolicy = "sell"
-  c.eq(#actions.prepare("sell", s, W.ctx{ rules = r }, 100).targets, 3)
+local function ids(targets)
+  local out = {}
+  for _, t in ipairs(targets) do out[#out + 1] = t.id end
+  return out
+end
+
+T.test("clean candidates: SELL, REFUSED, GEAR and REVIEW per settings; exclusions hold", function(c)
+  local s, ctx = W.scan(), marksCtx()
+  -- ball SELL, skirt GEAR, ring REFUSED; skirt2 MARKED, boots/box MARKED, pants UNKNOWN, rest protected.
+  c.eq(ids(actions.candidates("clean", s, ctx, {})), { ID.ball, ID.skirt, ID.ring })
+  c.eq(ids(actions.candidates("clean", s, ctx, { cleanGear = false })), { ID.ball, ID.ring })
+  -- Without the refusal the ring is REVIEW: cleanReview decides.
+  c.eq(ids(actions.candidates("clean", s, W.ctx(), { cleanReview = false })), { ID.ball, ID.skirt, ID.skirt2 })
+  c.eq(ids(actions.candidates("clean", s, W.ctx(), { cleanGear = false, cleanReview = false })), { ID.ball })
+  c.eq(ids(actions.candidates("clean", s, W.ctx(), {})), { ID.ball, ID.skirt, ID.skirt2, ID.ring })
+  -- Never: OWNED, KEPT, PROTECTED, CONSUMABLE, UNKNOWN, MARKED, bag items.
+  for _, t in ipairs(actions.candidates("clean", s, ctx, {})) do
+    c.truthy(t.category == "SELL" or t.category == "GEAR" or t.category == "REFUSED", t.name)
+  end
+end)
+
+T.test("dispose candidates: every MARKED item; markall: every REFUSED item", function(c)
+  local s, ctx = W.scan(), marksCtx()
+  c.eq(ids(actions.candidates("dispose", s, ctx)), { ID.skirt2, ID.boots, ID.box })
+  c.eq(ids(actions.candidates("markall", s, ctx)), { ID.ring })
+  local p = actions.prepare("dispose", s, ctx, 0)
+  c.eq({ p.kind, p.action, #p.targets }, { "dispose", "dispose", 3 })
+  c.eq(p.targets[2].reason, "nosell")
+end)
+
+T.test("prepare: nothing eligible gives a reason; unknown batches refused", function(c)
+  local s = W.scan({ W.ROWS[10], W.ROWS[8] })   -- the kept token and the potion
+  for batch, text in pairs(actions.NOTHING) do
+    local p, why = actions.prepare(batch, s, W.ctx(), 0, {})
+    c.eq(p, nil, batch)
+    c.eq(why, text, batch)
+  end
+  c.eq(actions.prepare("sell", W.scan(), W.ctx(), 0), nil, "no 'sell' batch any more")
+  c.eq(actions.prepare("destroy", W.scan(), W.ctx(), 0), nil)
 end)
 
 T.test("pending: 60 s expiry; any change to a target invalidates", function(c)
@@ -313,36 +338,50 @@ T.test("pending: 60 s expiry; any change to a target invalidates", function(c)
   c.eq(ok, false)
   c.truthy(string.find(reasons[1], "expired", 1, true))
   c.eq(actions.checkPending(nil, s, ctx, 1000), false)
-  -- The box got kept by hand meanwhile.
   local rows = {}
-  for _, r in ipairs(W.ROWS) do
-    rows[#rows + 1] = (string.gsub(r, "^4100000017,,", "4100000017,K,"))
-  end
+  for _, r in ipairs(W.ROWS) do rows[#rows + 1] = (string.gsub(r, "^4100000017,,", "4100000017,K,")) end
   ok, reasons = actions.checkPending(p, W.scan(rows), ctx, 1001)
   c.eq(ok, false)
   c.truthy(string.find(reasons[1], "a mystery box (id 4100000017): kept", 1, true), reasons[1])
-  -- An unrelated change (a new item) does not affect the batch.
   local more = {}
   for _, r in ipairs(W.ROWS) do more[#more + 1] = r end
   more[#more + 1] = "4100000099,,a new thing,1,10,0,-1,-1"
-  c.eq(actions.checkPending(p, W.scan(more), ctx, 1001), true)
+  c.eq(actions.checkPending(p, W.scan(more), ctx, 1001), true, "an unrelated new item does not matter")
 end)
 
-T.test("confirmation screen: every item with level and id, count, list value caveat, links", function(c)
-  local s, ctx = W.scan(), W.ctx()
-  local p = actions.prepare("sell", s, ctx, 0)
-  local text = table.concat(require("invclean.report").plain(actions.confirmLines(p)), "\n")
-  c.eq(text, table.concat({
-    "invclean sell: 1 item would be sent, one command per object id:",
-    "  a bright red ball  lvl 3  id 4100000011  list value 3",
-    "Count: 1. This will sell exactly these items.",
-    "Total list value: 3 gold (from invdetails; NOT the shop price, shops pay less).",
+local plain = function(lines)
+  return table.concat(require("invclean.report").plain(lines), "\n")
+end
+
+T.test("confirmation screens: clean (golden, gear reminder only with gear), dispose, markall", function(c)
+  local s, ctx = W.scan(), marksCtx()
+  local p = actions.prepare("clean", s, ctx, 0, { level = 20 })
+  c.eq(plain(actions.confirmLines(p)), table.concat({
+    "invclean clean: 3 items would be offered to this shop, one sell command per object id:",
+    "  SELL (1)",
+    "    a bright red ball  lvl 3  id 4100000011  list value 3",
+    "  GEAR (1)",
+    "    a businesslike skirt  lvl 22  id 4100000012  score 10  (above your level)  list value 22",
+    "  REFUSED (1)",
+    "    a silver ring  lvl 12  id 4100000029  list value 50  (refused by Xena)",
+    "Count: 3. Total list value: 75 gold (from invdetails; NOT the shop price, shops pay less).",
+    "Gear is included: run eqcheck and keep your upgrades first.",
+    "clean only sells: nothing is dropped or sacrificed. Items the shop refuses are listed afterwards.",
     "Items are checked again against a fresh invdata before anything is sent.",
     "[confirm]  [cancel]   or type: invclean confirm / invclean cancel (expires in 60 s)",
   }, "\n"))
-  local d = actions.prepare("dispose", s, ctx, 0)
-  local dt = table.concat(require("invclean.report").plain(actions.confirmLines(d)), "\n")
-  c.truthy(string.find(dt, "invclean dispose: 2 items would be sent", 1, true), dt)
-  c.truthy(string.find(dt, "dispose of (drop, then sacrifice) exactly these items", 1, true), dt)
-  c.eq(string.find(dt, "list value", 1, true), nil, "no value for dispose")
+  local noGear = plain(actions.confirmLines(actions.prepare("clean", s, ctx, 0, { cleanGear = false })))
+  c.eq(string.find(noGear, "Gear is included", 1, true), nil, "no reminder without gear")
+  c.eq(plain(actions.confirmLines(actions.prepare("dispose", s, ctx, 0))), table.concat({
+    "invclean dispose: 3 items marked for disposal:",
+    "  a businesslike skirt  lvl 22  id 4100000013  (user)",
+    "  Aylorian Academy training boots  lvl 1  id 4100000015  (nosell)",
+    "  a mystery box  lvl 5  id 4100000017  (value 0)",
+    "Count: 3. These items will be dropped and sacrificed. This cannot be undone.",
+    "Items are checked again against a fresh invdata before anything is sent.",
+    "[confirm]  [cancel]   or type: invclean confirm / invclean cancel (expires in 60 s)",
+  }, "\n"))
+  local m = plain(actions.confirmLines(actions.prepare("markall", s, ctx, 0)))
+  c.truthy(string.find(m, "Mark 1 item refused by a shop for disposal:\n  a silver ring  lvl 12  id 4100000029  (refused by Xena)\n"
+    .. "Count: 1. Marking sends nothing to the game", 1, true), m)
 end)

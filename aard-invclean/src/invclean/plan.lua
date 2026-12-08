@@ -1,4 +1,4 @@
--- invclean.plan: the dry-run plan. Lua 5.1, no Mudlet APIs.
+-- invclean.plan: the plan (read-only). Lua 5.1, no Mudlet APIs.
 --
 --   plan.select(inventory, rules, cache, max)
 --       -> { fetch = { item, ... }, needed, cached, left }
@@ -7,13 +7,16 @@
 --   plan.model(scan, opts) -> data model (tested directly)
 --       opts = { rules, lookup = function(item) -> details or nil,
 --                level = character level or nil, deepNotes = { "...", ... },
---                refused = { ["<id>"] = true } shop-refused ids }
---   plan.build(model, { all = bool, links = bool }) -> colored lines
---       (invclean.report style). With links, segments carry `link`:
---         { batch = "sell" | "dispose" }       header [sell these N] / [dispose these N]
---         { kind = "keep"|"sell"|"dispose", id = "<digits>" }   per-item link
---       The glue turns them into echoLink calls; nothing is sent until a
+--                marks = { ["<id>"] = entry } (invclean.marks), now = seconds,
+--                cleanGear = bool, cleanReview = bool }
+--   plan.build(model, { all = bool, links = bool, only = { "REFUSED", ... } })
+--       -> colored lines (invclean.report style). With links, segments carry
+--       `link`:
+--         { batch = "clean" | "dispose" | "markall" }   opens a confirmation screen
+--         { kind = "keep"|"mark"|"unmark", id = "<digits>" }   one item
+--       The glue turns them into echoLink calls; nothing happens until a
 --       click, and every click is checked again (invclean.actions).
+--       `only` prints just those sections (no title, top links or footer).
 --
 -- Only top-level inventory items are classified. Items inside containers are
 -- listed (Session 1 style) under "In bags (not planned)"; keys are counted.
@@ -44,14 +47,15 @@ function M.select(inventory, rules, cache, max)
   return out
 end
 
--- Sections in report order. `summary` sections print one line unless `all`.
+-- Sections in plan order. `summary` sections print one line unless `all`.
 M.SECTIONS = {
   { cat = "SELL", title = "SELL" },
-  { cat = "DISPOSE", title = "DISPOSE (drop + sacrifice)" },
-  { cat = "OWNED", title = "OWNED (needs destroy, by hand only)" },
   { cat = "GEAR", title = "GEAR (compare with eqcheck first)" },
   { cat = "REVIEW", title = "REVIEW" },
-  { cat = "UNKNOWN", title = "UNKNOWN" },
+  { cat = "REFUSED", title = "REFUSED (a shop was not interested; another may buy)" },
+  { cat = "UNKNOWN", title = "UNKNOWN (no details yet)" },
+  { cat = "MARKED", title = "MARKED FOR DISPOSAL" },
+  { cat = "OWNED", title = "OWNED (needs destroy, by hand only)" },
   { cat = "CONSUMABLE", title = "CONSUMABLE", summary = true },
   { cat = "PROTECTED", title = "PROTECTED", summary = true },
   { cat = "KEPT", title = "KEPT", summary = true },
@@ -59,9 +63,22 @@ M.SECTIONS = {
 
 M.SUMMARY_NAMES = 3
 
+M.LOOP = "The loop: [keep] what you want, clean up at a shop (sells only), "
+  .. "mark what shops refuse, then dispose of the marked items in one go."
+
+-- "2 h ago" style.
+function M.ago(seconds)
+  if not seconds then return "?" end
+  seconds = math.max(0, math.floor(seconds))
+  if seconds < 120 then return seconds .. " s ago" end
+  if seconds < 7200 then return math.floor(seconds / 60) .. " min ago" end
+  if seconds < 172800 then return math.floor(seconds / 3600) .. " h ago" end
+  return math.floor(seconds / 86400) .. " days ago"
+end
+
 -- The fields shown for an entry in each category; entries whose shown
--- fields are all equal collapse into one with a count ("x2").
-local function entryFor(cat, item, details, verdict, level)
+-- fields (and allowed links) are all equal collapse into one with a count.
+local function entryFor(cat, item, details, verdict, opts)
   local e = { name = item.name, reason = verdict.reason, count = 1, ids = { item.id },
     allowed = actions.allowedSet(item, details, verdict) }
   if cat == "SELL" then
@@ -73,27 +90,35 @@ local function entryFor(cat, item, details, verdict, level)
     e.wearloc = details and details.wearloc
     e.level = item.level
     e.score = details and details.score
-    e.above = (level ~= nil and item.level ~= nil and item.level > level) or nil
+    e.above = (opts.level ~= nil and item.level ~= nil and item.level > opts.level) or nil
   elseif cat == "REVIEW" then
     e.typeName = item.typeName or itemdata.typeName(item.type)
+  elseif cat == "REFUSED" then
+    e.keeper = verdict.keeper
+    e.when = verdict.time and opts.now and M.ago(opts.now - verdict.time) or nil
   end
   return e
 end
 
 local function collapseKey(e)
-  return table.concat({ e.name, tostring(e.level), tostring(e.value), tostring(e.owner),
+  local parts = { e.name, tostring(e.level), tostring(e.value), tostring(e.owner),
     tostring(e.wearloc), tostring(e.score), tostring(e.above), tostring(e.typeName),
-    tostring(e.reason), tostring(e.allowed.keep), tostring(e.allowed.sell),
-    tostring(e.allowed.dispose) }, "\0")
+    tostring(e.reason), tostring(e.keeper), tostring(e.when) }
+  local kinds = {}
+  for k in pairs(e.allowed) do kinds[#kinds + 1] = k end
+  table.sort(kinds)
+  for _, k in ipairs(kinds) do parts[#parts + 1] = k .. "=" .. tostring(e.allowed[k]) end
+  return table.concat(parts, "\0")
 end
 
 function M.model(scan, opts)
   opts = opts or {}
   local rules = opts.rules or rulesmod.defaults()
   local lookup = opts.lookup or function() return nil end
+  local ctx = { rules = rules, lookup = lookup, marks = opts.marks }
   local model = { status = scan and scan.status, sections = {}, counts = {}, errors = {},
     notes = {}, bags = { count = 0, groups = {} }, keys = 0, level = opts.level,
-    index = {}, batch = { sell = 0, dispose = 0 } }
+    index = {}, batch = { clean = 0, dispose = 0, markall = 0 } }
   local index = {}
   for _, cat in ipairs(classify.CATEGORIES) do
     model.sections[cat] = {}
@@ -106,13 +131,11 @@ function M.model(scan, opts)
 
   for _, item in ipairs(scan.inventory or {}) do
     local details = lookup(item)
-    local verdict = classify.classify(item, details, rules, { refused = opts.refused })
+    local verdict = actions.verdict(item, details, ctx)
     local cat = verdict.category
-    local e = entryFor(cat, item, details, verdict, opts.level)
+    local e = entryFor(cat, item, details, verdict, opts)
     local idstr = actions.idString(item.id)
     if idstr then model.index[idstr] = actions.snapshot(item) end
-    if cat == "SELL" and e.allowed.sell then model.batch.sell = model.batch.sell + 1 end
-    if cat == "DISPOSE" and e.allowed.dispose then model.batch.dispose = model.batch.dispose + 1 end
     local k = collapseKey(e)
     local existing = index[cat][k]
     if existing then
@@ -124,6 +147,10 @@ function M.model(scan, opts)
       list[#list + 1] = e
     end
     model.counts[cat] = model.counts[cat] + 1
+  end
+  local bopts = { cleanGear = opts.cleanGear, cleanReview = opts.cleanReview }
+  for batch in pairs(model.batch) do
+    model.batch[batch] = #actions.candidates(batch, scan, ctx, bopts)
   end
 
   local inBags = {}
@@ -168,21 +195,23 @@ local function entryLine(cat, e)
     if e.above then add("  (above your level)", C.warn) end
   elseif cat == "REVIEW" then
     add("  " .. tostring(e.typeName))
+  elseif cat == "REFUSED" then
+    add("  refused by " .. tostring(e.keeper) .. (e.when and (", " .. e.when) or ""))
   else
     add("  (" .. e.reason .. ")")
   end
   return line
 end
 
--- Per-item links: [keep] on SELL/DISPOSE lines; [keep] [sell] [dispose]
--- (only those allowed) on GEAR/REVIEW/UNKNOWN; none elsewhere. A link acts
--- on ONE item: the entry's first id.
+-- Per-item links, only where check() allows them. A link acts on ONE item:
+-- the entry's first id.
 M.LINK_KINDS = {
-  SELL = { "keep" }, DISPOSE = { "keep" },
-  GEAR = { "keep", "sell", "dispose" }, REVIEW = { "keep", "sell", "dispose" },
-  UNKNOWN = { "keep", "sell", "dispose" },
+  SELL = { "keep", "mark" }, GEAR = { "keep", "mark" }, REVIEW = { "keep", "mark" },
+  REFUSED = { "keep", "mark" }, UNKNOWN = { "keep", "mark" },
+  MARKED = { "unmark", "keep" },
 }
-local HINT = { keep = "keep", sell = "sell", dispose = "drop, then sacrifice" }
+M.LINK_LABEL = { keep = "[keep]", mark = "[mark for disposal]", unmark = "[unmark]" }
+local HINT = { keep = "keep", mark = "mark for disposal (sends nothing)", unmark = "remove the disposal mark of" }
 
 local function addLinks(line, cat, e)
   local kinds = M.LINK_KINDS[cat]
@@ -194,7 +223,7 @@ local function addLinks(line, cat, e)
       local hint = string.format("%s %s (id %s)%s", HINT[k], e.name, id,
         e.count > 1 and (", one of " .. e.count) or "")
       line[#line + 1] = seg(" ", nil)
-      line[#line + 1] = { text = "[" .. k .. "]", color = C.link, link = { kind = k, id = id }, hint = hint }
+      line[#line + 1] = { text = M.LINK_LABEL[k], color = C.link, link = { kind = k, id = id }, hint = hint }
     end
   end
 end
@@ -203,43 +232,60 @@ local function shortName(e)
   return e.name .. (e.count > 1 and (" x" .. e.count) or "")
 end
 
+local function addSection(add, model, s, opts)
+  local list = model.sections[s.cat] or {}
+  local header = s.title .. " (" .. (model.counts[s.cat] or 0) .. ")"
+  if s.summary and not opts.all then
+    local line = { seg(header, C.section) }
+    if #list > 0 then
+      local names = {}
+      for i = 1, math.min(#list, M.SUMMARY_NAMES) do names[#names + 1] = shortName(list[i]) end
+      local text = ": " .. table.concat(names, ", ")
+      if #list > M.SUMMARY_NAMES then text = text .. ", ..." end
+      line[#line + 1] = seg(text, C.note)
+    end
+    add(line)
+    return
+  end
+  local h = { seg(header, C.section) }
+  local n = model.batch and model.batch.markall or 0
+  if opts.links and s.cat == "REFUSED" and n > 0 then
+    h[#h + 1] = seg(" ", nil)
+    h[#h + 1] = { text = "[mark all " .. n .. " for disposal]", color = C.link,
+      link = { batch = "markall" }, hint = "list them first; marking sends nothing" }
+  end
+  add(h)
+  for _, e in ipairs(list) do
+    local line = entryLine(s.cat, e)
+    if opts.links then addLinks(line, s.cat, e) end
+    add(line)
+  end
+end
+
 function M.build(model, opts)
   opts = opts or {}
   local lines = {}
   local function add(line) lines[#lines + 1] = line end
-  add({ seg("invclean plan (dry run)", C.title) })
-  if model.status ~= "ok" then add({ seg("scan " .. tostring(model.status), C.warn) }) end
-
-  for _, s in ipairs(M.SECTIONS) do
-    local list = model.sections[s.cat] or {}
-    local header = s.title .. " (" .. (model.counts[s.cat] or 0) .. ")"
-    if s.summary and not opts.all then
-      local line = { seg(header, C.section) }
-      if #list > 0 then
-        local names = {}
-        for i = 1, math.min(#list, M.SUMMARY_NAMES) do names[#names + 1] = shortName(list[i]) end
-        local text = ": " .. table.concat(names, ", ")
-        if #list > M.SUMMARY_NAMES then text = text .. ", ..." end
-        line[#line + 1] = seg(text, C.note)
-      end
-      add(line)
-    else
-      local h = { seg(header, C.section) }
-      local n = model.batch and model.batch[string.lower(s.cat)]
-      if opts.links and (s.cat == "SELL" or s.cat == "DISPOSE") and n and n > 0 then
-        local verb = string.lower(s.cat)
-        h[#h + 1] = seg(" ", nil)
-        h[#h + 1] = { text = "[" .. verb .. " these " .. n .. "]", color = C.link,
-          link = { batch = verb }, hint = "show the " .. n .. " items first; nothing is sent until you confirm" }
-      end
-      add(h)
-      for _, e in ipairs(list) do
-        local line = entryLine(s.cat, e)
-        if opts.links then addLinks(line, s.cat, e) end
-        add(line)
-      end
+  if opts.only then
+    local want = {}
+    for _, c in ipairs(opts.only) do want[c] = true end
+    for _, s in ipairs(M.SECTIONS) do
+      if want[s.cat] then addSection(add, model, s, opts) end
     end
+    return lines
   end
+  add({ seg("invclean plan (read-only)", C.title) })
+  if model.status ~= "ok" then add({ seg("scan " .. tostring(model.status), C.warn) }) end
+  if opts.links then
+    add({ { text = "[clean up: sell everything eligible]", color = C.link, link = { batch = "clean" },
+        hint = "list what would be sold first (" .. model.batch.clean .. " now); nothing is sent until you confirm" },
+      seg("  "),
+      { text = "[dispose marked (" .. model.batch.dispose .. ")]", color = C.link, link = { batch = "dispose" },
+        hint = "list the marked items first; nothing is sent until you confirm" } })
+    add({ seg(M.LOOP, C.note) })
+  end
+
+  for _, s in ipairs(M.SECTIONS) do addSection(add, model, s, opts) end
 
   add({ seg("In bags (not planned): " .. model.bags.count .. " item"
     .. (model.bags.count == 1 and "" or "s"), C.section) })
@@ -253,10 +299,8 @@ function M.build(model, opts)
     parts[#parts + 1] = s.cat .. " " .. (model.counts[s.cat] or 0)
   end
   add({ seg("Totals: " .. table.concat(parts, ", "), C.title) })
-  add({ seg("Dry run: nothing was sent except read-only commands.", C.title) })
-  if opts.links then
-    add({ seg("Links act only when clicked; [sell these]/[dispose these] ask for confirmation first.", C.note) })
-  end
+  add({ seg("Read-only: the plan sent nothing but invdata/keyring/invdetails. "
+    .. "Links act only when clicked.", C.title) })
   return lines
 end
 

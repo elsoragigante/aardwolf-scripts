@@ -1,8 +1,6 @@
--- invclean.actionlog (actions.log, unknown-replies.txt, rotation) and
--- invclean.refused (the shop-refused list file).
+-- invclean.actionlog (actions.log, unknown-replies.txt, rotation).
 local T = require("testlib")
 local actionlog = require("invclean.actionlog")
-local refused = require("invclean.refused")
 
 local dir = T.root .. "/build/test-actionlog"
 os.execute('rm -rf "' .. dir .. '" && mkdir -p "' .. dir .. '"')
@@ -46,28 +44,4 @@ T.test("unknown-replies.txt: command, reason and the raw lines", function(c)
   local text = read(dir .. "/unknown.txt")
   c.truthy(string.find(text, "after: sacrifice 3887166067  (unrecognized reply)\nGaia frowns upon your offering.\n", 1, true), text)
   c.truthy(string.find(text, "after: sell 1  (no reply within 3 s)\n(no reply lines)\n", 1, true), text)
-end)
-
-T.test("refused.lua: round trip, ids above 2^31, corrupt file ignored", function(c)
-  local r = refused.new()
-  r:add({ id = 4001833296, name = "a businesslike skirt", level = 22 }, "Master Weaponsmith Xena", 100)
-  c.eq(r:has(4001833296), true)
-  c.eq(r:has("4001833296"), true)
-  c.eq(r:set(), { ["4001833296"] = true })
-  c.eq(r:save(dir .. "/refused.lua"), true)
-  local loaded, warn = refused.load(dir .. "/refused.lua")
-  c.eq(warn, nil)
-  c.eq(loaded:count(), 1)
-  c.eq(loaded.ids["4001833296"].keeper, "Master Weaponsmith Xena")
-  local none, w0 = refused.load(dir .. "/nothing.lua")
-  c.eq({ none:count(), w0 }, { 0, nil })
-  for _, body in ipairs({ "return {", "os.exit(1)", "return 5", 'return { version = 1, ids = { ["x"] = {} } }' }) do
-    local f = io.open(dir .. "/bad.lua", "w")
-    f:write(body)
-    f:close()
-    local b = refused.load(dir .. "/bad.lua")
-    c.eq(b:count(), 0, body)
-  end
-  r:clear()
-  c.eq(r:count(), 0)
 end)

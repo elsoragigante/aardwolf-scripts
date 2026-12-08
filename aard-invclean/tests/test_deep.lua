@@ -58,10 +58,10 @@ end
 -- links have their own tests (test_actions_glue.lua).
 local function out(fm)
   local t = table.concat(fm.echoed)
-  t = string.gsub(t, " %[%a+ these %d+%]", "")
+  t = string.gsub(t, " %[mark all %d+ for disposal%]", "")
   t = string.gsub(t, " %[keep%]", "")
-  t = string.gsub(t, " %[sell%]", "")
-  t = string.gsub(t, " %[dispose%]", "")
+  t = string.gsub(t, " %[mark for disposal%]", "")
+  t = string.gsub(t, " %[unmark%]", "")
   return t
 end
 
@@ -208,7 +208,7 @@ T.test("a deep timeout ends cleanly; the plan still prints, missing items UNKNOW
   c.eq(#deepSent(fm), 3, "stopped at the silent item")
   c.truthy(string.find(text, "note: deep scan timeout after 2 of 16: rerun to continue", 1, true), "note")
   c.truthy(string.find(text, "note: invdetails 4001833297: timeout", 1, true), "which")
-  c.truthy(string.find(text, "UNKNOWN (14)", 1, true), "unknowns")
+  c.truthy(string.find(text, "UNKNOWN (no details yet) (14)", 1, true), "unknowns")
   c.truthy(string.find(text, "  a pair of high-heeled shoes x3  (no details)", 1, true), "collapsed")
   c.eq(fm:scriptTimers(), 0)
 end)
@@ -222,20 +222,20 @@ T.test("invclean plan on fixture 04: sections, level, no raw tags", function(c)
   local text = out(fm)
   c.truthy(string.find(text, "created " .. h .. "/aard-invclean-data/rules.lua from the template", 1, true), "template")
   c.truthy(string.find(text, "\nSELL (0)\n", 1, true), "nothing sold by default")
-  c.truthy(string.find(text, "\nDISPOSE (drop + sacrifice) (0)\n", 1, true), "nothing disposed")
+  c.truthy(string.find(text, "\nMARKED FOR DISPOSAL (0)\n", 1, true), "nothing disposed")
   c.truthy(string.find(text, "\nGEAR (compare with eqcheck first) (15)\n", 1, true), "gear")
   c.truthy(string.find(text, "  a businesslike skirt x2  legs  lvl 22  score 10\n", 1, true), "skirts x2")
   c.truthy(string.find(text, "  a suit jacket  torso  lvl 33  score 30  (above your level)\n", 1, true), "above")
   c.truthy(string.find(text, "  a pair of high-heeled shoes  feet  lvl 28  score 5\n", 1, true), "28 not above")
   c.truthy(string.find(text, "\nREVIEW (1)\n  a bright red ball  Trash\n", 1, true), "ball")
-  c.truthy(string.find(text, "\nUNKNOWN (0)\n", 1, true), "all known")
+  c.truthy(string.find(text, "\nUNKNOWN (no details yet) (0)\n", 1, true), "all known")
   c.truthy(string.find(text, "\nCONSUMABLE (8): Griffon's Blood", 1, true)
     or string.find(text, "\nCONSUMABLE (8): (!(Griffon's Blood)!)", 1, true), "consumables")
   c.truthy(string.find(text, "\nPROTECTED (2): Aylorian Academy canoe, Vladia's Shopping Bag\n", 1, true), "protected")
   c.truthy(string.find(text, "\nKEPT (2): Daily Blessing Campaign Reset Token, Daily Blessing Reset Token\n", 1, true), "kept")
   c.truthy(string.find(text, "\nIn bags (not planned): 6 items\n", 1, true), "bags")
-  c.truthy(string.find(text, "Totals: SELL 0, DISPOSE 0, OWNED 0, GEAR 15, REVIEW 1, UNKNOWN 0, CONSUMABLE 8, PROTECTED 2, KEPT 2", 1, true), "totals")
-  c.truthy(string.find(text, "Dry run: nothing was sent except read-only commands.", 1, true), "footer")
+  c.truthy(string.find(text, "Totals: SELL 0, GEAR 15, REVIEW 1, REFUSED 0, UNKNOWN 0, MARKED 0, OWNED 0, CONSUMABLE 8, PROTECTED 2, KEPT 2", 1, true), "totals")
+  c.truthy(string.find(text, "Read-only: the plan sent nothing but invdata/keyring/invdetails.", 1, true), "footer")
   for _, bad in ipairs({ "{invdata", "{invdetails", "{invheader", "{keyring", "sell all" }) do
     c.eq(string.find(text, bad, 1, true), nil, bad)
   end
@@ -283,7 +283,7 @@ T.test("rules: template, edits, a broken file falls back in one line", function(
   local msg = string.match(text, "%[invclean%] (rules%.lua has an error, using defaults: [^\n]*)\n")
   c.truthy(msg, "one-line message")
   c.truthy(string.find(text, "\nSELL (0)\n", 1, true), "defaults used")
-  c.truthy(string.find(text, "Dry run:", 1, true), "plan still printed")
+  c.truthy(string.find(text, "Read-only: the plan", 1, true), "plan still printed")
 
   writeRules('return { gearPolicy = "everything" }')
   fm.echoed = {}

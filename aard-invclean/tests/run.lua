@@ -26,6 +26,7 @@ local files = {
   "test_actions",
   "test_execute",
   "test_actionlog",
+  "test_marks",
   "test_safety",
   "test_glue",
   "test_deep",

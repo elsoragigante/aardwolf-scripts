@@ -100,7 +100,7 @@ T.test("shop refusal mid-batch is recorded and the batch goes on", function(c)
   c.eq(statuses(result), { "refused", "sold" })
   c.eq(result.records[1].keeper, "Master Weaponsmith Xena")
   local text = table.concat(execute.summary(result), "\n")
-  c.truthy(string.find(text, "Refused by the shop (next plan: DISPOSE, shop refused):\n  a bright red ball (id 4100000011): Master Weaponsmith Xena is not interested", 1, true), text)
+  c.truthy(string.find(text, "Refused by the shop (1; kept as REFUSED, another shop may buy them):\n  a bright red ball (id 4100000011): Master Weaponsmith Xena is not interested", 1, true), text)
 end)
 
 T.test("an unrecognized reply stops the queue: nothing further is sent, raw lines kept", function(c)
@@ -351,4 +351,28 @@ T.test("fixture 12: an item that crumbles on drop counts as disposed", function(
   c.eq({ r.status, r.crumbled }, { "disposed", true })
   c.truthy(string.find(table.concat(execute.summary({ records = { r }, notSent = {}, status = "ok" }), "\n"),
     "crumbled into dust when dropped", 1, true))
+end)
+
+T.test("fixtures 06 and 07: the real sell and refusal lines drive a clean run", function(c)
+  local sellLine = string.match(T.fixture("06_keep_sell_session.txt"), "You sell a bright red ball[^\n]+")
+  local refuseLine = string.match(T.fixture("07_unkept_and_boots_refusal.txt"), "%[[^\n]+%] > Master Weaponsmith Xena is not interested[^\n]+")
+  c.truthy(refuseLine, "fixture 07 has the refusal on a prompt line")
+  local ball = { id = 4100000011, name = "a bright red ball", level = 3, type = 10, flags = {} }
+  local boots = { id = 3887166067, name = "Aylorian Academy training boots", level = 1, type = 7, flags = {} }
+  local sent = {}
+  local ex = execute.new{ send = function(cmd) sent[#sent + 1] = cmd end,
+    timer = function(seconds, fn) if seconds < 1 then fn() end; return {} end, config = CONFIG }
+  local result
+  ex:run({ { kind = "sell", target = actions.snapshot(ball) }, { kind = "sell", target = actions.snapshot(boots) } },
+    function(_, t) return { item = t.id == ball.id and ball or boots } end, function(r) result = r end)
+  ex:feed(sellLine)
+  ex:feed("")
+  ex:feed(PROMPT13)
+  ex:feed(refuseLine)
+  ex:feed("")
+  ex:feed(PROMPT13)
+  c.eq(sent, { "sell 4100000011", "sell 3887166067" })
+  c.eq({ result.records[1].status, result.records[1].gold }, { "sold", 1 })
+  c.eq({ result.records[2].status, result.records[2].keeper }, { "refused", "Master Weaponsmith Xena" })
+  for _, cmd in ipairs(sent) do c.eq(string.find(cmd, "^drop") or string.find(cmd, "^sacrifice"), nil, cmd) end
 end)

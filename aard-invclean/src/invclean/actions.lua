@@ -15,16 +15,20 @@
 --   actions.isAllowed(cmd)         -> true for the eight forms above
 --   actions.idString(id)           -> "4001833296" | nil
 --   actions.check(kind, item, details, verdict)
---                                  -> true | false, why   (kind: keep/sell/dispose)
---   actions.allowedSet(item, details, verdict) -> { keep=, sell=, dispose= }
+--                                  -> true | false, why
+--        kind: keep / sell / dispose (game commands) or mark / unmark (local)
+--   actions.allowedSet(item, details, verdict) -> { keep=, sell=, dispose=, mark=, unmark= }
 --   actions.revalidate(kind, target, scan, ctx)
 --                                  -> { item, details, verdict } | nil, why
 --   actions.judge(cmdKind, item, lines) -> { outcome = "ok"|"refused"|"unknown", ... }
---   actions.prepare(kind, scan, ctx, now)       -> pending | nil, why
+--   actions.candidates(batch, scan, ctx, opts) -> targets
+--   actions.prepare(batch, scan, ctx, now, opts) -> pending | nil, why
+--        batch: "clean" (sell), "dispose" (drop + sacrifice), "markall" (local)
 --   actions.checkPending(pending, scan, ctx, now) -> true | false, reasons
 --
--- ctx = { rules, lookup = function(item) -> cached details or nil,
---         refused = { ["<id>"] = true, ... } (shop-refused ids) }
+-- ctx  = { rules, lookup = function(item) -> cached details or nil,
+--          marks = { ["<id>"] = entry } (invclean.marks) }
+-- opts = { cleanGear = bool, cleanReview = bool, level = character level }
 local classify = require("invclean.classify")
 local messages = require("invclean.messages")
 local scan = require("invclean.scan")
@@ -33,7 +37,11 @@ local util = require("invclean.util")
 local M = {}
 
 M.MUTATING = { sell = true, keep = true, drop = true, sacrifice = true }
-M.ACTIONS = { keep = true, sell = true, dispose = true }   -- what a user asks for
+-- What a user can ask for. keep/sell/dispose send game commands (through
+-- the executor); mark/unmark only change marks.lua.
+M.ACTIONS = { keep = true, sell = true, dispose = true, mark = true, unmark = true }
+M.LOCAL = { mark = true, unmark = true }
+M.SENDS = { keep = true, sell = true, dispose = true }   -- the executor runs only these
 M.EXPIRY = 60   -- seconds a prepared batch stays confirmable
 
 ---------------------------------------------------------------------------
@@ -71,6 +79,7 @@ function M.build(kind, id)
   return cmd
 end
 
+
 ---------------------------------------------------------------------------
 -- What each action may touch.
 
@@ -79,12 +88,17 @@ local function flag(details, name)
   return details ~= nil and details.flagSet ~= nil and details.flagSet[name] == true
 end
 
--- kind: "keep", "sell" or "dispose" (drop + sacrifice).
---   keep    : not kept, not in a bag, not OWNED
---   sell    : SELL / GEAR / REVIEW with details; not nosell, value > 0
---   dispose : DISPOSE, or GEAR / REVIEW that are nosell or value 0; details
--- Never: KEPT, OWNED, items in bags; sell/dispose also never PROTECTED,
--- CONSUMABLE, UNKNOWN, unique, held, or anything with an owner.
+local SELLABLE = { SELL = true, GEAR = true, REVIEW = true, REFUSED = true }
+
+-- kind:
+--   keep    : any top-level item that is not kept and not OWNED
+--   sell    : SELL / GEAR / REVIEW / REFUSED with details; never nosell or value 0
+--   dispose : MARKED (manual or automatic mark) with details
+--   mark    : SELL / GEAR / REVIEW / REFUSED with details (what dispose could take)
+--   unmark  : MARKED by a manual mark ("user" / "refused by ..."); automatic
+--             marks (nosell, value 0, rule) cannot be undone, only kept
+-- Never: KEPT, OWNED, items in bags; and except keep never PROTECTED,
+-- CONSUMABLE, UNKNOWN, unique, held, or anything without details.
 function M.check(kind, item, details, verdict)
   if not M.ACTIONS[kind] then return false, "unknown action" end
   if type(item) ~= "table" then return false, "not in the inventory" end
@@ -104,35 +118,40 @@ function M.check(kind, item, details, verdict)
   if flag(details, "held") then return false, "held" end
   local nosell = flag(details, "nosell")
   local value = tonumber(details.value)
-  local worthless = value == 0
+
   if kind == "sell" then
-    if cat ~= "SELL" and cat ~= "GEAR" and cat ~= "REVIEW" then
-      return false, "category " .. tostring(cat)
-    end
-    if nosell then return false, "nosell (dispose instead)" end
+    if not SELLABLE[cat] then return false, "category " .. tostring(cat) end
+    if nosell then return false, "nosell (marked for disposal instead)" end
     if value == nil then return false, "no value" end
-    if worthless then return false, "value 0 (dispose instead)" end
+    if value == 0 then return false, "value 0 (marked for disposal instead)" end
+    return true
+  elseif kind == "dispose" then
+    if cat == "MARKED" then return true end
+    return false, "not marked for disposal (" .. tostring(cat) .. ")"
+  elseif kind == "mark" then
+    if cat == "MARKED" then return false, "already marked" end
+    if SELLABLE[cat] then return true end
+    return false, "category " .. tostring(cat)
+  else -- unmark
+    if cat ~= "MARKED" then return false, "not marked" end
+    if not verdict.manual then
+      return false, "marked automatically (" .. tostring(verdict.reason)
+        .. "): it cannot be sold; use keep to keep it"
+    end
     return true
   end
-  -- dispose
-  if cat == "DISPOSE" then return true end
-  if (cat == "GEAR" or cat == "REVIEW") and (nosell or worthless) then return true end
-  return false, "category " .. tostring(cat)
 end
 
 function M.allowedSet(item, details, verdict)
-  return {
-    keep = (M.check("keep", item, details, verdict)),
-    sell = (M.check("sell", item, details, verdict)),
-    dispose = (M.check("dispose", item, details, verdict)),
-  }
+  local out = {}
+  for k in pairs(M.ACTIONS) do out[k] = (M.check(k, item, details, verdict)) end
+  return out
 end
 
--- The classification of a fresh row with the current rules, cache and
--- shop-refused list.
+-- The classification of a fresh row with the current rules, cache and marks.
 function M.verdict(item, details, ctx)
   ctx = ctx or {}
-  return classify.classify(item, details, ctx.rules, { refused = ctx.refused })
+  return classify.classify(item, details, ctx.rules, { marks = ctx.marks })
 end
 
 -- The snapshot of a row a plan or batch remembers.
@@ -150,7 +169,7 @@ local function findRow(list, idstr)
 end
 
 -- Check one target against a fresh scan, now. target = { id, name, level,
--- type } (a snapshot; name/level/type may be nil for a typed `keep <id>`).
+-- type } (a snapshot; name/level/type may be nil for a typed command).
 function M.revalidate(kind, target, freshScan, ctx)
   ctx = ctx or {}
   local idstr = target and M.idString(target.id)
@@ -171,6 +190,19 @@ function M.revalidate(kind, target, freshScan, ctx)
   local ok, why = M.check(kind, row, details, verdict)
   if not ok then return nil, why .. " (" .. verdict.category .. ")" end
   return { item = row, details = details, verdict = verdict }
+end
+
+-- The automatic dispose marks of a scan: { ["<id>"] = { item, reason } }.
+function M.autoMarks(freshScan, ctx)
+  local out = {}
+  for _, item in ipairs(freshScan and freshScan.inventory or {}) do
+    local details = ctx.lookup and ctx.lookup(item) or nil
+    local v = M.verdict(item, details, ctx)
+    if v.category == "MARKED" and v.auto then
+      out[M.idString(item.id)] = { item = item, reason = v.reason }
+    end
+  end
+  return out
 end
 
 ---------------------------------------------------------------------------
@@ -224,34 +256,78 @@ function M.judge(cmdKind, item, lines)
     crumbled = hit.kind == "crumbled" or nil }
 end
 
+
 ---------------------------------------------------------------------------
--- Batches.
+-- Batches. Each batch has one action and the categories it takes:
+--   clean   : sell    SELL, REFUSED, and GEAR / REVIEW when cleanGear / cleanReview
+--   dispose : dispose MARKED
+--   markall : mark    REFUSED (local: marking sends nothing)
 
-M.BATCH_CATEGORY = { sell = "SELL", dispose = "DISPOSE" }
+M.BATCHES = {
+  clean = { action = "sell" },
+  dispose = { action = "dispose" },
+  markall = { action = "mark" },
+}
 
--- The items a batch would act on: every top-level item of the batch's
--- category that passes check() now.
-function M.eligible(kind, freshScan, ctx)
+function M.batchCategories(batch, opts)
+  opts = opts or {}
+  if batch == "clean" then
+    return { SELL = true, REFUSED = true, GEAR = opts.cleanGear ~= false or nil,
+      REVIEW = opts.cleanReview ~= false or nil }
+  elseif batch == "dispose" then return { MARKED = true }
+  elseif batch == "markall" then return { REFUSED = true } end
+  return {}
+end
+
+-- Category order of the confirmation screen.
+M.ORDER = { "SELL", "GEAR", "REVIEW", "REFUSED", "MARKED" }
+
+function M.candidates(batch, freshScan, ctx, opts)
+  ctx, opts = ctx or {}, opts or {}
   local out = {}
-  local cat = M.BATCH_CATEGORY[kind]
-  if not cat then return out end
+  local b = M.BATCHES[batch]
+  if not b then return out end
+  local cats = M.batchCategories(batch, opts)
   for _, item in ipairs(freshScan and freshScan.inventory or {}) do
     local details = ctx.lookup and ctx.lookup(item) or nil
-    local verdict = M.verdict(item, details, ctx)
-    if verdict.category == cat and M.check(kind, item, details, verdict) then
-      out[#out + 1] = M.snapshot(item, { value = details and details.value })
+    local v = M.verdict(item, details, ctx)
+    if cats[v.category] and M.check(b.action, item, details, v) then
+      out[#out + 1] = M.snapshot(item, {
+        category = v.category, reason = v.reason, keeper = v.keeper,
+        value = details and details.value, score = details and details.score,
+        above = (opts.level ~= nil and item.level ~= nil and item.level > opts.level) or nil,
+      })
     end
   end
+  -- Group by category, inventory order inside.
+  local rank = {}
+  for i, c in ipairs(M.ORDER) do rank[c] = i end
+  for i, t in ipairs(out) do t.order = i end
+  table.sort(out, function(a, b2)
+    if a.category ~= b2.category then return (rank[a.category] or 99) < (rank[b2.category] or 99) end
+    return a.order < b2.order
+  end)
+  for _, t in ipairs(out) do t.order = nil end
   return out
 end
 
-function M.prepare(kind, freshScan, ctx, now)
-  if not M.BATCH_CATEGORY[kind] then return nil, "unknown batch " .. tostring(kind) end
-  local targets = M.eligible(kind, freshScan, ctx)
-  if #targets == 0 then return nil, "nothing eligible to " .. kind end
-  local total = 0
-  for _, t in ipairs(targets) do total = total + (tonumber(t.value) or 0) end
-  return { kind = kind, created = now, targets = targets, total = total }
+M.NOTHING = {
+  clean = "nothing eligible to sell",
+  dispose = "nothing is marked for disposal",
+  markall = "no refused items to mark",
+}
+
+function M.prepare(batch, freshScan, ctx, now, opts)
+  local b = M.BATCHES[batch]
+  if not b then return nil, "unknown batch " .. tostring(batch) end
+  local targets = M.candidates(batch, freshScan, ctx, opts)
+  if #targets == 0 then return nil, M.NOTHING[batch] end
+  local total, gear = 0, false
+  for _, t in ipairs(targets) do
+    total = total + (tonumber(t.value) or 0)
+    if t.category == "GEAR" then gear = true end
+  end
+  return { kind = batch, action = b.action, created = now, targets = targets, total = total, gear = gear }
 end
 
 -- Whether a pending batch may still run: not expired, and every target
@@ -264,7 +340,7 @@ function M.checkPending(pending, freshScan, ctx, now)
   if not freshScan then return true, {} end
   local reasons = {}
   for _, t in ipairs(pending.targets) do
-    local ok, why = M.revalidate(pending.kind, t, freshScan, ctx)
+    local ok, why = M.revalidate(pending.action, t, freshScan, ctx)
     if not ok then
       reasons[#reasons + 1] = string.format("%s (id %s): %s", t.name, M.idString(t.id), why)
     end
@@ -279,29 +355,60 @@ local function seg(text, color, link, hint)
   return { text = text, color = color, link = link, hint = hint }
 end
 
+local function plural(n, word) return n .. " " .. word .. (n == 1 and "" or "s") end
+
+M.GEAR_REMINDER = "Gear is included: run eqcheck and keep your upgrades first."
+
 function M.confirmLines(pending)
   local lines = {}
   local function add(l) lines[#lines + 1] = l end
   local n = #pending.targets
-  local verb = pending.kind == "sell" and "sell" or "dispose of (drop, then sacrifice)"
-  add({ seg(string.format("invclean %s: %d item%s would be sent, one command per object id:",
-    pending.kind, n, n == 1 and "" or "s"), "white") })
+  if pending.kind == "clean" then
+    add({ seg(string.format("invclean clean: %s would be offered to this shop, one sell command per object id:",
+      plural(n, "item")), "white") })
+  elseif pending.kind == "dispose" then
+    add({ seg(string.format("invclean dispose: %s marked for disposal:", plural(n, "item")), "white") })
+  else
+    add({ seg(string.format("Mark %s refused by a shop for disposal:", plural(n, "item")), "white") })
+  end
+  local current
   for _, t in ipairs(pending.targets) do
-    local l = { seg("  " .. t.name, "green"), seg("  lvl " .. tostring(t.level), "grey"),
+    if pending.kind == "clean" and t.category ~= current then
+      current = t.category
+      local c = 0
+      for _, u in ipairs(pending.targets) do if u.category == current then c = c + 1 end end
+      add({ seg("  " .. current .. " (" .. c .. ")", "cyan") })
+    end
+    local indent = pending.kind == "clean" and "    " or "  "
+    local l = { seg(indent .. t.name, "green"), seg("  lvl " .. tostring(t.level), "grey"),
       seg("  id " .. M.idString(t.id), "grey") }
-    if pending.kind == "sell" then
+    if pending.kind == "clean" then
+      if t.category == "GEAR" then
+        l[#l + 1] = seg("  score " .. tostring(t.score or "?"), "grey")
+        if t.above then l[#l + 1] = seg("  (above your level)", "red") end
+      end
       l[#l + 1] = seg("  list value " .. tostring(t.value or "?"), "yellow")
+      if t.category == "REFUSED" and t.keeper then l[#l + 1] = seg("  (refused by " .. t.keeper .. ")", "grey") end
+    else
+      l[#l + 1] = seg("  (" .. tostring(t.reason) .. ")", "grey")
     end
     add(l)
   end
-  add({ seg(string.format("Count: %d. This will %s exactly these items.", n, verb), "white") })
-  if pending.kind == "sell" then
-    add({ seg(string.format("Total list value: %d gold (from invdetails; NOT the shop price, shops pay less).",
-      pending.total), "yellow") })
+  if pending.kind == "clean" then
+    add({ seg(string.format("Count: %d. Total list value: %d gold (from invdetails; NOT the shop price, shops pay less).",
+      n, pending.total), "yellow") })
+    if pending.gear then add({ seg(M.GEAR_REMINDER, "red") }) end
+    add({ seg("clean only sells: nothing is dropped or sacrificed. Items the shop refuses are listed afterwards.", "grey") })
+  elseif pending.kind == "dispose" then
+    add({ seg(string.format("Count: %d. These items will be dropped and sacrificed. This cannot be undone.", n), "red") })
+  else
+    add({ seg(string.format("Count: %d. Marking sends nothing to the game; invclean dispose disposes of marked items later.", n), "white") })
   end
-  add({ seg("Items are checked again against a fresh invdata before anything is sent.", "grey") })
-  add({ seg("[confirm]", "cyan", { confirm = true }, "send these " .. n .. " " .. pending.kind .. " commands"),
-    seg("  "), seg("[cancel]", "cyan", { cancel = true }, "forget this batch"),
+  if pending.kind ~= "markall" then
+    add({ seg("Items are checked again against a fresh invdata before anything is sent.", "grey") })
+  end
+  add({ seg("[confirm]", "cyan", { confirm = true }, "go ahead with these " .. n),
+    seg("  "), seg("[cancel]", "cyan", { cancel = true }, "forget this list"),
     seg("   or type: invclean confirm / invclean cancel (expires in " .. M.EXPIRY .. " s)", "grey") })
   return lines
 end

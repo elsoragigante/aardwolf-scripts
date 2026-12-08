@@ -95,7 +95,7 @@ end
 function M.ctx(opts)
   opts = opts or {}
   local d = opts.details or M.details()
-  return { rules = opts.rules or M.rules(), refused = opts.refused,
+  return { rules = opts.rules or M.rules(), marks = opts.marks,
     lookup = function(item) return d[item.id] end }
 end
 

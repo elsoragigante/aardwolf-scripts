@@ -1,45 +1,43 @@
--- invclean.classify: decide what a dry-run plan would do with one top-level
--- inventory item. Lua 5.1, no Mudlet APIs, no side effects.
+-- invclean.classify: decide which category one top-level inventory item is
+-- in. Lua 5.1, no Mudlet APIs, no side effects.
 --
 --   classify.needsDetails(item, rules) -> true when `invdetails <id>` is worth sending
---   classify.classify(item, details, rules, ctx) -> { category, reason }
+--   classify.classify(item, details, rules, ctx) -> verdict
 --
 -- item    : an invdata row (invclean.itemdata)
 -- details : the parsed invdetails for it (invclean.invdetails) or nil
 -- rules   : invclean.rules table (invclean.rules.defaults() when nil)
 -- ctx     : optional { needed = bool (default: needsDetails(item, rules)),
---                     refused = { ["<id>"] = true } shop-refused ids (Session 3) }
+--                     marks = { ["<id>"] = entry } (invclean.marks entries) }
+-- verdict : { category, reason, auto = true (automatic dispose mark),
+--             manual = true (a stored user/refused-by mark), keeper, time }
 --
--- Order, first match wins:
+-- Order, first match wins (0.4.0):
 --   1  flag K                                   -> KEPT
 --   2  name in protectNames                     -> PROTECTED  "protectNames 'x'"
 --   3  unique == 1, or details flag "held"      -> PROTECTED  "unique" / "held"
---   4  details.owner                            -> OWNED      (needs destroy)
+--   4  details.owner                            -> OWNED      (destroy by hand; never acted on)
 --   5  type in protectedTypes                   -> PROTECTED  "type <name>"
---   *  needed details but have none             -> UNKNOWN    "no details"
---   *  id in ctx.refused (a shop said "not       -> DISPOSE    "shop refused"
---      interested"), unless a consumable type
---   6  name in sellNames / disposeNames         -> SELL / DISPOSE
---   7  type in consumableTypes                  -> CONSUMABLE (never sold or disposed)
---   8  details flag "nosell" / value 0          -> DISPOSE    "nosell" / "value 0"
---   9  type in gearTypes                        -> GEAR (gearPolicy "review")
---                                                  SELL (gearPolicy "sell")
---   10 type in sellTypes                        -> SELL
---   11 anything else                            -> REVIEW     (type name)
---
--- Two steps sit earlier than in the Session 2 brief, because its own
--- expected results need it (see CLAUDE.md "Classification order"):
---   * "no details" comes before the name rules and gear, so nothing is
---     planned for SELL, DISPOSE or GEAR without owner/held having been seen.
---   * nosell / value 0 comes before gear: the nosell training boots (Armor)
---     are DISPOSE, not GEAR. Consumables are checked before it: the nosell
---     Academy potions stay CONSUMABLE.
+--   6  needed details but have none             -> UNKNOWN    "no details"
+--   7  type in consumableTypes                  -> CONSUMABLE (never sold, marked or disposed)
+--   8  a stored manual dispose mark             -> MARKED     "user" / "refused by <keeper>"
+--   9  details flag "nosell"                    -> MARKED     "nosell"   (auto)
+--   10 details value 0                          -> MARKED     "value 0"  (auto)
+--   11 name in sellNames                        -> SELL       "sellNames 'x'"
+--   12 name in disposeNames                     -> MARKED     "rule"     (auto)
+--   13 a stored refusal                         -> REFUSED    "refused by <keeper>"
+--   14 type in gearTypes                        -> GEAR (gearPolicy "review") / SELL ("sell")
+--   15 type in sellTypes                        -> SELL
+--   16 anything else                            -> REVIEW
+-- Consumables come before every mark (the Academy potions carry nosell and
+-- must stay CONSUMABLE); nosell / value 0 come before sellNames (such an item
+-- can never be sold, so no sell attempt is planned).
 local itemdata = require("invclean.itemdata")
 local rulesmod = require("invclean.rules")
 
 local M = {}
 
-M.CATEGORIES = { "SELL", "DISPOSE", "OWNED", "GEAR", "REVIEW", "UNKNOWN",
+M.CATEGORIES = { "SELL", "GEAR", "REVIEW", "REFUSED", "UNKNOWN", "MARKED", "OWNED",
   "CONSUMABLE", "PROTECTED", "KEPT" }
 
 local function has(list, n)
@@ -68,7 +66,15 @@ function M.needsDetails(item, rules)
   return true
 end
 
-local function result(category, reason) return { category = category, reason = reason } end
+local function result(category, reason, extra)
+  local v = { category = category, reason = reason }
+  for k, x in pairs(extra or {}) do v[k] = x end
+  return v
+end
+
+local function isManual(reason)
+  return reason == "user" or (type(reason) == "string" and string.sub(reason, 1, 11) == "refused by ")
+end
 
 function M.classify(item, details, rules, ctx)
   rules = rules or rulesmod.defaults()
@@ -88,24 +94,25 @@ function M.classify(item, details, rules, ctx)
     return result("PROTECTED", "type " .. typeName(item))
   end
   if needed and not details then return result("UNKNOWN", "no details") end
-
-  if ctx.refused and ctx.refused[string.format("%.0f", item.id or 0)]
-    and not has(rules.consumableTypes, item.type) then
-    return result("DISPOSE", "shop refused")
-  end
-
-  entry = rulesmod.matchName(item.name, rules.sellNames)
-  if entry then return result("SELL", "sellNames '" .. entry .. "'") end
-  entry = rulesmod.matchName(item.name, rules.disposeNames)
-  if entry then return result("DISPOSE", "disposeNames '" .. entry .. "'") end
-
   if has(rules.consumableTypes, item.type) then
     return result("CONSUMABLE", "type " .. typeName(item))
   end
 
-  if flag(details, "nosell") then return result("DISPOSE", "nosell") end
-  if details and details.value == 0 then return result("DISPOSE", "value 0") end
+  local mark = ctx.marks and ctx.marks[string.format("%.0f", item.id or 0)]
+  if mark and mark.kind == "dispose" and isManual(mark.reason) then
+    return result("MARKED", mark.reason, { manual = true, keeper = mark.keeper, time = mark.time })
+  end
+  if flag(details, "nosell") then return result("MARKED", "nosell", { auto = true }) end
+  if details and details.value == 0 then return result("MARKED", "value 0", { auto = true }) end
 
+  entry = rulesmod.matchName(item.name, rules.sellNames)
+  if entry then return result("SELL", "sellNames '" .. entry .. "'") end
+  entry = rulesmod.matchName(item.name, rules.disposeNames)
+  if entry then return result("MARKED", "rule", { auto = true, rule = entry }) end
+
+  if mark and mark.kind == "refused" then
+    return result("REFUSED", mark.reason, { keeper = mark.keeper, time = mark.time })
+  end
   if has(rules.gearTypes, item.type) then
     if rules.gearPolicy == "sell" then return result("SELL", "gearPolicy sell") end
     return result("GEAR", "type " .. typeName(item))

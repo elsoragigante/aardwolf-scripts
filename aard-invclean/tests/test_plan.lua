@@ -124,20 +124,21 @@ local function constructed()
 end
 
 local GOLDEN = {
-  "invclean plan (dry run)",
+  "invclean plan (read-only)",
   "SELL (1)",
   "  a bright red ball  lvl 3  list value 3  (sellTypes Trash)",
-  "DISPOSE (drop + sacrifice) (2)",
-  "  training boots  (nosell)",
-  "  a mystery box  (value 0)",
-  "OWNED (needs destroy, by hand only) (1)",
-  "  a gilded helm  owner Someone",
   "GEAR (compare with eqcheck first) (3)",
   "  a businesslike skirt x2  legs  lvl 22  score 10",
   "  a businesslike skirt  legs  lvl 19  score 10",
   "REVIEW (0)",
-  "UNKNOWN (1)",
+  "REFUSED (a shop was not interested; another may buy) (0)",
+  "UNKNOWN (no details yet) (1)",
   "  suit pants  (no details)",
+  "MARKED FOR DISPOSAL (2)",
+  "  training boots  (nosell)",
+  "  a mystery box  (value 0)",
+  "OWNED (needs destroy, by hand only) (1)",
+  "  a gilded helm  owner Someone",
   "CONSUMABLE (5): Academy Healing Potion x2, Master of Riddles, Black Lotus, ...",
   "PROTECTED (1): Vladia's Shopping Bag",
   "KEPT (1): Daily Blessing Reset Token",
@@ -146,8 +147,8 @@ local GOLDEN = {
   "    a fishing permit lvl 10",
   "    an entry pass",
   "Keys on the keyring (not planned): 1",
-  "Totals: SELL 1, DISPOSE 2, OWNED 1, GEAR 3, REVIEW 0, UNKNOWN 1, CONSUMABLE 5, PROTECTED 1, KEPT 1",
-  "Dry run: nothing was sent except read-only commands.",
+  "Totals: SELL 1, GEAR 3, REVIEW 0, REFUSED 0, UNKNOWN 1, MARKED 2, OWNED 1, CONSUMABLE 5, PROTECTED 1, KEPT 1",
+  "Read-only: the plan sent nothing but invdata/keyring/invdetails. Links act only when clicked.",
 }
 
 -- Strip anything that looks like a color code before comparing.
@@ -200,20 +201,24 @@ end)
 local W = require("actionworld")
 
 local GOLDEN_LINKS = {
-  "invclean plan (dry run)",
-  "SELL (1) [sell these 1]",
-  "  a bright red ball  lvl 3  list value 3  (sellTypes Trash) [keep]",
-  "DISPOSE (drop + sacrifice) (2) [dispose these 2]",
+  "invclean plan (read-only)",
+  "[clean up: sell everything eligible]  [dispose marked (3)]",
+  "The loop: [keep] what you want, clean up at a shop (sells only), mark what shops refuse, then dispose of the marked items in one go.",
+  "SELL (1)",
+  "  a bright red ball  lvl 3  list value 3  (sellTypes Trash) [keep] [mark for disposal]",
+  "GEAR (compare with eqcheck first) (1)",
+  "  a businesslike skirt  legs  lvl 22  score 10  (above your level) [keep] [mark for disposal]",
+  "REVIEW (0)",
+  "REFUSED (a shop was not interested; another may buy) (1) [mark all 1 for disposal]",
+  "  a silver ring  refused by Xena, 2 h ago [keep] [mark for disposal]",
+  "UNKNOWN (no details yet) (1)",
+  "  suit pants  (no details) [keep]",
+  "MARKED FOR DISPOSAL (3)",
+  "  a businesslike skirt  (user) [unmark] [keep]",
   "  Aylorian Academy training boots  (nosell) [keep]",
   "  a mystery box  (value 0) [keep]",
   "OWNED (needs destroy, by hand only) (1)",
   "  a gilded helm  owner Someone",
-  "GEAR (compare with eqcheck first) (2)",
-  "  a businesslike skirt x2  legs  lvl 22  score 10 [keep] [sell]",
-  "REVIEW (1)",
-  "  a silver ring  Treasure [keep] [sell]",
-  "UNKNOWN (1)",
-  "  suit pants  (no details) [keep]",
   "CONSUMABLE (1): Academy Healing Potion",
   "PROTECTED (4): Vladia's Shopping Bag, a rare gem, a held orb, ...",
   "KEPT (1): Daily Blessing Reset Token",
@@ -221,25 +226,30 @@ local GOLDEN_LINKS = {
   "  Treasure (1)",
   "    a lost earring lvl 5",
   "Keys on the keyring (not planned): 0",
-  "Totals: SELL 1, DISPOSE 2, OWNED 1, GEAR 2, REVIEW 1, UNKNOWN 1, CONSUMABLE 1, PROTECTED 4, KEPT 1",
-  "Dry run: nothing was sent except read-only commands.",
-  "Links act only when clicked; [sell these]/[dispose these] ask for confirmation first.",
+  "Totals: SELL 1, GEAR 1, REVIEW 0, REFUSED 1, UNKNOWN 1, MARKED 3, OWNED 1, CONSUMABLE 1, PROTECTED 4, KEPT 1",
+  "Read-only: the plan sent nothing but invdata/keyring/invdetails. Links act only when clicked.",
 }
 
-local function linkModel(ctx)
-  ctx = ctx or W.ctx()
-  return plan.model(W.scan(), { rules = ctx.rules, lookup = ctx.lookup, level = 28, refused = ctx.refused })
+local MARKS = {
+  ["4100000029"] = { kind = "refused", reason = "refused by Xena", keeper = "Xena", time = 1000 },
+  ["4100000013"] = { kind = "dispose", reason = "user" },
+}
+
+local function linkModel(marks, cleanGear)
+  local ctx = W.ctx()
+  return plan.model(W.scan(), { rules = ctx.rules, lookup = ctx.lookup, level = 20, marks = marks,
+    now = 1000 + 7300, cleanGear = cleanGear })
 end
 
 T.test("plan with links: golden text", function(c)
-  c.eq(stripCodes(plan.plain(plan.build(linkModel(), { links = true }))), GOLDEN_LINKS)
-  -- Without links (and in Session 2 callers) the plan has none.
-  local text = table.concat(plan.plain(plan.build(linkModel())), "\n")
+  c.eq(stripCodes(plan.plain(plan.build(linkModel(MARKS), { links = true }))), GOLDEN_LINKS)
+  -- Without links there are none.
+  local text = table.concat(plan.plain(plan.build(linkModel(MARKS))), "\n")
   c.eq(string.find(text, "[", 1, true), nil)
 end)
 
 T.test("plan with links: targets, one item per link, none for OWNED/PROTECTED/CONSUMABLE/KEPT", function(c)
-  local model = linkModel()
+  local model = linkModel(MARKS)
   local links = {}
   for _, line in ipairs(plan.build(model, { links = true, all = true })) do
     for _, sg in ipairs(line) do
@@ -248,13 +258,15 @@ T.test("plan with links: targets, one item per link, none for OWNED/PROTECTED/CO
       end
     end
   end
-  c.eq(links, { "batch sell", "keep 4100000011", "batch dispose", "keep 4100000015", "keep 4100000017",
-    "keep 4100000012", "sell 4100000012", "keep 4100000029", "sell 4100000029", "keep 4100000018" })
-  c.eq(model.batch, { sell = 1, dispose = 2 })
+  c.eq(links, { "batch clean", "batch dispose", "keep 4100000011", "mark 4100000011",
+    "keep 4100000012", "mark 4100000012", "batch markall", "keep 4100000029", "mark 4100000029",
+    "keep 4100000018", "unmark 4100000013", "keep 4100000013", "keep 4100000015", "keep 4100000017" })
+  c.eq(model.batch, { clean = 3, dispose = 3, markall = 1 })
+  c.eq(linkModel(MARKS, false).batch.clean, 2, "cleanGear false")
   c.eq(model.index["4100000016"].name, "a gilded helm", "index holds every top-level item")
   c.eq(model.index["4100000031"], nil, "never bag contents")
-  -- A shop refusal moves the ball: DISPOSE header counts it, its line keeps only [keep].
-  local text = table.concat(stripCodes(plan.plain(plan.build(linkModel(W.ctx{ refused = { ["4100000011"] = true } }),
-    { links = true }))), "\n")
-  c.truthy(string.find(text, "SELL (0)\nDISPOSE (drop + sacrifice) (3) [dispose these 3]\n  a bright red ball  (shop refused) [keep]\n", 1, true), text)
+  -- `only`: just the REFUSED section with its links.
+  c.eq(stripCodes(plan.plain(plan.build(model, { links = true, only = { "REFUSED" } }))), {
+    "REFUSED (a shop was not interested; another may buy) (1) [mark all 1 for disposal]",
+    "  a silver ring  refused by Xena, 2 h ago [keep] [mark for disposal]" })
 end)

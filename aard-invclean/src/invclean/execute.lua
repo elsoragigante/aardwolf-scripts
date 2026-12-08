@@ -132,7 +132,7 @@ function Ex:nextStep(job)
   local record = { kind = step.kind, target = step.target, replies = {} }
   job.result.records[#job.result.records + 1] = record
   local ok, why
-  if not actions.ACTIONS[step.kind] then
+  if not actions.SENDS[step.kind] then
     ok, why = nil, "unknown action"
   elseif not job.check then
     ok, why = nil, "no revalidation"
@@ -288,7 +288,7 @@ function M.summary(result)
     for _, s in ipairs(t) do add("  " .. s) end
   end
   if #sold > 0 then list(string.format("Sold %d item%s for %d gold:", #sold, #sold == 1 and "" or "s", soldGold), sold) end
-  list("Refused by the shop (next plan: DISPOSE, shop refused):", refused)
+  list("Refused by the shop (" .. #refused .. "; kept as REFUSED, another shop may buy them):", refused)
   list(disposedGold > 0 and ("Dropped and sacrificed (" .. disposedGold .. " gold):") or "Dropped and sacrificed:", disposed)
   list("Kept:", kept)
   list("Skipped (failed the check right before sending; nothing sent):", skipped)
