@@ -59,7 +59,10 @@ Seen counts: 01 `{invdata}` 12 rows (types: 6 ×2, 8 ×6, 11 ×1, 14 ×2, 15 ×1
 {/invdetails}
 ```
 
-Parser: `invclean.invdetails` (`parse`, `parseBlock`, `parseHeader`, `timerSeconds`). Not sent by Session 1.
+Parser: `invclean.invdetails` (`parse`, `parseBlock`, `parseHeader`, `timerSeconds`). Sent by the deep scan since Session 2 (`invdetails <id>`, one at a time).
+
+- **`invdetails <id>` works on a keyring item** (fixture 02, key 3992813839: `Key`, flag `onkeyring`, timer as text). The opening tag `{invdetails}` carries no id; the deep scan checks the header's id against the item it asked for.
+- The opening tag can follow a prompt on the same line (`[...] > {invdetails}`, fixture 02).
 
 `{invheader}` split on `|` keeping empty fields. **14 fields in every capture**, one more reserved field than `help invdetails` lists:
 
@@ -86,6 +89,29 @@ Tags after the header:
 - `{container}a|b|c|d|e|f|g`: seven integers, kept raw (`container.raw`). See Unconfirmed.
 - `{food}N`: one number, kept raw (`food.raw`). Meaning unknown.
 - Any other tag is kept as `{ tag, body }` in `other`, never an error. Keys, trash, treasure and armor without stats have no tag.
+
+### The invdetails cache (Session 2)
+
+Not a game format: `<profile>/aard-invclean-data/cache.lua`, written by `invclean.cache`.
+
+```lua
+-- aard-invclean invdetails cache. Safe to delete.
+return {
+  ["entries"] = {
+    ["4001833296"] = {
+      ["details"] = { ["id"] = 4001833296, ["level"] = 22, ["typeName"] = "Armor", ["value"] = 22,
+        ["wearloc"] = "legs", ["flags"] = { "magic", "anti-evil", "v3" }, ["score"] = 10, ... },
+      ["fetched"] = 1765200000, ["level"] = 22, ["name"] = "a businesslike skirt", ["type"] = 7,
+    },
+  },
+  ["saved"] = 1765200000,
+  ["version"] = 1,
+}
+```
+
+- Keyed by object id as a string (`%.0f`; ids exceed 2^31). Each entry keeps the parsed invdetails fields (no raw lines) plus the **name, level and type of the `invdata` row** it was fetched for. If a later row for the same id differs in any of the three, the entry is ignored and the item is fetched again.
+- Loaded in an empty environment. A missing file is an empty cache; a corrupt, hostile or wrong-shaped file is ignored with a one-line warning (the next save rewrites it). Bad entries are dropped one by one.
+- Saved after every deep scan, also a stopped or timed-out one, so a rerun continues. `invclean cache clear` empties it and deletes the file.
 
 ## Messages
 
