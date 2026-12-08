@@ -29,6 +29,14 @@ function M.isBlockTag(s)
     or string.find(s, "^{[%a_]+ %d+}$") ~= nil
 end
 
+-- The first line of one of eqcheck's captured replies (wearable's column
+-- header, a compare table's "Comparing worn '...'" line). In Mudlet it often
+-- arrives on the previous prompt's line, like a block tag.
+function M.isHeader(s)
+  return string.find(s, "^Num%s+Keyword%s") ~= nil
+    or string.find(s, "^Comparing worn '") ~= nil
+end
+
 -- The line with every text in `texts` removed once (plain find).
 local function without(line, texts)
   for _, t in ipairs(texts) do
@@ -55,6 +63,11 @@ function M.decide(line, opts)
   if opts.consumed then
     if not hasPrompt and opts.hide then return { action = "delete", texts = {} } end
     local b = util.trim(body)
+    if hasPrompt and opts.busy and M.isHeader(b) then
+      -- "[...] > Num Keyword ...": our own reply's header on the prompt's
+      -- line (seen in Mudlet, 0.2.0): the line goes while our read runs.
+      return { action = "delete", texts = {} }
+    end
     if hasPrompt and M.isBlockTag(b) then
       -- "[...] > {eqdata}": during our own read the prompt is as much noise
       -- as a bare prompt (seen in Mudlet: one leftover prompt per read).

@@ -255,3 +255,24 @@ T.test("screen: no raw tags or bare prompts left during eqcheck's reads (tags on
   c.eq(shown[1], P)
   c.truthy(EG.has(fm, "eqcheck deep: ok"), "the deep report")
 end)
+
+T.test("screen: wearable's header on the prompt's line is hidden (seen in Mudlet, 0.2.0)", function(c)
+  -- fixtures: the Mudlet console showed
+  -- "[1003/1003hp ...] > Num Keyword       Description                     Wear Flag"
+  -- left over after the first eqcheck of a session (the wearable reply came
+  -- right after the seeding reads, on their last prompt's line).
+  local P = EG.PROMPT
+  local fm = EG.fresh("cache-header", { invmon = "silent", responses = {
+    wearable = P .. EW.fixture("wearable.txt") .. "\n" .. P,
+    ["compare body wearable"] = P .. EW.fixture("compare_body_wearable.txt") .. "\n" .. P,
+  } })
+  fm:run(fm.now + 10)
+  fm.screen = {}
+  eqcheck(fm)
+  local shown = {}
+  for _, s in ipairs(fm.screen) do
+    if not s.deleted and s.shown ~= "" then shown[#shown + 1] = s.shown end
+  end
+  c.eq(shown, { P }, "only the last prompt is left")
+  c.truthy(EG.has(fm, REPORT_HEAD), "the report")
+end)

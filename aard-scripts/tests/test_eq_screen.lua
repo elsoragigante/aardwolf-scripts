@@ -39,11 +39,18 @@ T.test("a capture tag after the prompt is stripped, the prompt stays", function(
   c.eq(d(PROMPT .. "{eqdata}", { consumed = false, busy = false }), { "keep" })
 end)
 
-T.test("a prompt followed by other text is never deleted or edited", function(c)
+T.test("a prompt followed by other text is never deleted or edited (except our own reply's header)", function(c)
   c.eq(d(PROMPT .. "You have nothing worn on your dual wielded.",
     { consumed = true, hide = false, busy = true }), { "keep" })
+  -- Changed in aard-scripts 0.2.0 (seen in Mudlet): our own reply's header
+  -- on the prompt's line goes while our read runs, like a block tag.
   c.eq(d(PROMPT .. "Comparing worn 'x' to worn/inventory items:",
-    { consumed = true, busy = true }), { "keep" })
+    { consumed = true, busy = true }), { "delete" })
+  c.eq(d(PROMPT .. "Num Keyword       Description                     Wear Flag",
+    { consumed = true, busy = true }), { "delete" })
+  -- Not captured, or not busy: kept.
+  c.eq(d(PROMPT .. "Comparing worn 'x' to worn/inventory items:", { consumed = false, busy = true }), { "keep" })
+  c.eq(d(PROMPT .. "Num Keyword       Description                     Wear Flag", { consumed = true, busy = false }), { "keep" })
   c.eq(d(PROMPT .. "{invheader}1|2|Armor", { consumed = true, busy = true }), { "keep" })
   c.eq(d(PROMPT .. "Bob tells you 'hi'", { busy = true }), { "keep" })
 end)

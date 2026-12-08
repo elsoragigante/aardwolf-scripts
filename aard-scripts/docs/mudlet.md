@@ -2,7 +2,7 @@
 
 aard-scripts uses the same Mudlet APIs as aard-invclean, in the same way (the glue in `mudlet/main.lua` is adapted from it), plus three event names. Those APIs were checked against the Mudlet wiki and source for aard-inveq (`../aard-inveq/docs/mudlet.md` has the citations) and run in Mudlet by the older packages. **0.1.0 was run in Mudlet once (fixtures/mudlet_01_session_a_checklist.txt): checklist steps 1-3, 5, part of 6 (remove/wear only), 7 and invmon off passed; the leftover prompts it showed during `aard scan` are fixed in 0.1.1.** Not yet run: `selectString`/`replace` on a line with other text, `sysDisconnectionEvent`, uninstall.
 
-**0.2.0 (Session B, eqcheck) has not been run in Mudlet.** Everything below marked "as aard-inveq" was run there by aard-inveq 0.4-0.5.1 in the same way; the new parts are the coexistence check, the `inveq` shim seen by aard-invclean, the guarded [wear] click and the import.
+**0.2.0 (Session B, eqcheck) was run in Mudlet up to checklist step 3:** coexistence, the shim (`inveq.api.version` 1) and the first eqcheck, whose report matched aard-inveq's for the same character (fixtures/mudlet_01). It left `[...] > Num Keyword ...` (wearable's header on the prompt's line) on screen: fixed in 0.2.1. Everything below marked "as aard-inveq" was run there by aard-inveq 0.4-0.5.1 in the same way; the new parts are the coexistence check, the `inveq` shim seen by aard-invclean, the guarded [wear] click and the import.
 
 ## What the package contains
 
