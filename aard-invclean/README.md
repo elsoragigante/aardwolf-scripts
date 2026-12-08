@@ -1,26 +1,93 @@
 # aard-invclean
 
-A Mudlet (Lua) package for Aardwolf that helps clean up the inventory. It reads the inventory, the keyring, every container and (`invdetails`) the unkept items, prints a report and a **plan** of what your rules would sell, dispose of or leave alone. **Since 0.3.0 (Session 3) it can act**, one item at a time and by full object id only: `sell <id>`, `keep <id>`, `drop <id>` + `sacrifice <id>`. Nothing is sent until you click a link or type a command, batches ask for confirmation, and everything is checked again against a fresh `invdata` first. **Partly checked in Mudlet**: a `[keep]` and a `[sell]` click worked (fixtures 10, 11); batches, dispose, refusals and stop are not checked yet (see `docs/mudlet.md`).
+A Mudlet (Lua) package for Aardwolf that helps clean up the inventory after a hunt. Version 0.4.0.
+
+## The workflow it is built for
+
+1. Hunt.
+2. In town, review and upgrade gear with aard-inveq (`eqcheck`).
+3. Look through the rest of the loot and flag useful things as keep (`invclean plan`, the `[keep]` links).
+4. Go to a shop and try to sell everything eligible (`invclean clean`).
+5. Look at the list of items that THIS shop refused but that look sellable elsewhere (REFUSED).
+6. For each, either mark it for disposal (`[mark for disposal]`) or leave it to try at another vendor next time.
+7. Eventually only items marked for disposal are left: run ONE bulk dispose (`invclean dispose`).
+
+Every game command is sent one item at a time with the item's full object id: `sell <id>`, `keep <id>`, `drop <id>`, `sacrifice <id>`. Nothing is sent until you click a link or type a command; lists of more than one item ask for confirmation; everything is checked again against a fresh `invdata` first; any reply the package does not recognize stops it at once. `invclean clean` only ever sells. Marking only writes a local file. Owned items (`destroy`) are never touched.
+
+**Checked in Mudlet:** `keep <id>`, `sell <id>`, `drop <id>` + `sacrifice <id>` (0.3.0, fixtures 10-13). **Not yet run in Mudlet:** 0.4.0 itself (clean, marks, REFUSED, bulk dispose); see `docs/mudlet.md`.
 
 ## Commands (in Mudlet)
 
 | Command | What it does |
 |---|---|
-| `invclean` | Sends `invdata`, then `keyring data`, then `invdata <id>` for each container found, one at a time, and prints the report |
-| `invclean deep` | The scan, then `invdetails <id>` for each unkept item that needs it (not kept, protected or consumable), one at a time, cached |
-| `invclean plan` | The scan and the deep scan, then the plan with links (see below). Read-only. `invclean plan all` expands every section |
-| `invclean sell` / `invclean dispose` | Scan (+ cached deep scan), then list exactly the items that would be sold / dropped and sacrificed, with level, id, count and (sell) total list value, and `[confirm]` `[cancel]`. Sends nothing |
-| `invclean confirm` / `invclean cancel` | Run / forget the listed batch. It expires after 60 s and is cancelled if a fresh scan shows any of its items changed |
-| `invclean keep <id>` | Keep one item by object id (digits only), after the same checks |
+| `invclean plan` | Read-only overview with links (below). `invclean plan all` expands CONSUMABLE, PROTECTED, KEPT |
+| `invclean clean` | Lists everything this shop could buy: SELL and REFUSED, plus GEAR and REVIEW (settings `cleanGear`, `cleanReview`), grouped, with level, id, list value and a reminder to run eqcheck when gear is included. `[confirm]` sends one `sell <id>` per item. Never drops or sacrifices. What the shop refuses is remembered (REFUSED) and listed afterwards |
+| `invclean mark <id>` / `invclean unmark <id>` | Mark one item for disposal / remove a mark you set. Sends nothing |
+| `invclean dispose` | Lists every item marked for disposal, with the reason; `[confirm]` drops and sacrifices each (cannot be undone). Works anywhere |
+| `invclean keep <id>` | Keep one item by object id (also removes its disposal mark) |
+| `invclean confirm` / `invclean cancel` | Go ahead with / forget the list on screen. Lists expire after 60 s and are cancelled if a fresh scan shows any of their items changed |
+| `invclean marks` / `invclean marks clear` | What is marked and why (counts per reason) / delete all marks (asks for `invclean marks clear confirm`) |
+| `invclean stop` | Stop a scan or the running actions at once (nothing more is sent) and cancel a pending list |
 | `invclean log` | Path of `actions.log` and its last 20 lines |
-| `invclean refused` / `invclean refused clear` | Items a shop refused (planned as DISPOSE "shop refused") / forget them |
-| `invclean rules` | Path of the rules file and a summary of what is loaded; creates the file from a template if missing |
-| `invclean cache` / `invclean cache clear` | Cached item count, path and age / empty the cache |
-| `invclean stop` | Abort a scan or the running actions at once (nothing more is sent) and cancel a pending batch |
-| `invclean debug on` / `off` | On: the raw blocks stay on screen, and each command sent and block captured is echoed |
-| `invclean help` | The command list |
+| `invclean` | The inventory report (read-only) |
+| `invclean deep` | Read `invdetails` for unkept items that need it (cached) |
+| `invclean rules`, `invclean cache [clear]`, `invclean debug on/off`, `invclean help` | Rules file, details cache, raw output, the command list |
 
-The only game commands the package can send are the read-only `invdata`, `invdata <container id>`, `keyring data`, `invdetails <id>` and, since 0.3.0, `sell <id>`, `keep <id>`, `drop <id>`, `sacrifice <id>` with a full numeric object id. Anything else (`sell all`, keywords, `destroy`, `unkeep`, `get`, `put`, `give`, `confirm`, ...) is refused in code (`invclean.actions.isAllowed`, one gate in front of the one `send()`) and by the tests.
+`invclean sell` only says "use invclean clean".
+
+### The plan
+
+Example (constructed inventory, level 20; `[...]` are links):
+
+```
+invclean plan (read-only)
+[clean up: sell everything eligible]  [dispose marked (3)]
+The loop: [keep] what you want, clean up at a shop (sells only), mark what shops refuse, then dispose of the marked items in one go.
+SELL (1)
+  a bright red ball  lvl 3  list value 3  (sellTypes Trash) [keep] [mark for disposal]
+GEAR (compare with eqcheck first) (1)
+  a businesslike skirt  legs  lvl 22  score 10  (above your level) [keep] [mark for disposal]
+REVIEW (0)
+REFUSED (a shop was not interested; another may buy) (1) [mark all 1 for disposal]
+  a silver ring  refused by Xena, 2 h ago [keep] [mark for disposal]
+UNKNOWN (no details yet) (1)
+  suit pants  (no details) [keep]
+MARKED FOR DISPOSAL (3)
+  a businesslike skirt  (user) [unmark] [keep]
+  Aylorian Academy training boots  (nosell) [keep]
+  a mystery box  (value 0) [keep]
+OWNED (needs destroy, by hand only) (1)
+  a gilded helm  owner Someone
+CONSUMABLE (1): Academy Healing Potion
+PROTECTED (4): Vladia's Shopping Bag, a rare gem, a held orb, ...
+KEPT (1): Daily Blessing Reset Token
+...
+```
+
+- The two top links and `[mark all N for disposal]` only open a confirmation screen. A per-item link acts on that ONE item after a fresh check (the click is the confirmation).
+- Links appear only where the action is allowed: `[keep]` and `[mark for disposal]` on SELL, GEAR, REVIEW, REFUSED, UNKNOWN lines (no `[mark ...]` without details); `[unmark]` (your own marks only) and `[keep]` on MARKED lines; none on OWNED, PROTECTED, CONSUMABLE, KEPT.
+- SELL shows `list value`, the value from `invdetails`, **not** what a shop pays.
+- MARKED reasons: `user`, `refused by <keeper>` (you marked them), or automatic: `nosell`, `value 0`, `rule` (a `disposeNames` match). Automatic marks cannot be unmarked (such items can never be sold); `[keep]` them instead.
+- REFUSED only annotates: `clean` offers the item again at the next shop.
+- Items inside bags are listed but never planned or touched; keys are counted.
+
+### What may be done to what
+
+Checked again at execution time, so a stale or crafted link cannot bypass it:
+
+| Action | Allowed |
+|---|---|
+| keep | any top-level item that is not kept and not OWNED |
+| sell (`clean`) | SELL, GEAR, REVIEW, REFUSED with cached details; never nosell or value 0 |
+| mark | SELL, GEAR, REVIEW, REFUSED with cached details |
+| unmark | MARKED by you (`user`, `refused by ...`) |
+| dispose | MARKED with cached details |
+
+Never: OWNED, KEPT, items in bags; and except keep never PROTECTED, CONSUMABLE, UNKNOWN, unique, held.
+
+Per action: a fresh scan; the item must still be at the top level with the same name, level and type; it is classified again now; then the command. Replies must be exactly the expected message for that item (sold, "not interested", keep, drop, sacrifice "not impressed" or rewarded, or "crumbles into dust" after a drop). Anything else, 3 s without a prompt, or `invclean stop` ends the run; the summary says what was done and what was not, with the raw reply. A drop whose sacrifice is not confirmed is reported as "may still be on the floor (check `look`)".
+
+Files in `<profile>/aard-invclean-data/`: `marks.lua` (marks and refusals), `actions.log` (every command and reply line during actions; rotated at about 200 KB), `unknown-replies.txt` (unrecognized replies, to paste back), plus `rules.lua`, `cache.lua`, `config.lua`.
 
 ### The report
 
@@ -49,70 +116,6 @@ Totals: 12 carried, 2 kept, 10 unkept, 6 in containers, 6 keys
 - Totals: carried counts top-level items only; kept and unkept are among those.
 - During a scan (debug off), the captured rows and bare prompts are hidden; a tag that shares the prompt's line is cut and the prompt kept; lines with any other text are never touched.
 
-### The plan
-
-`invclean plan` classifies every **top-level** item. Items inside bags are listed but never planned. Example (fixture 04, level 28, default rules; `[...]` are links):
-
-```
-invclean plan (dry run)
-SELL (0)
-DISPOSE (drop + sacrifice) (0)
-OWNED (needs destroy, by hand only) (0)
-GEAR (compare with eqcheck first) (15)
-  a businesslike skirt x2  legs  lvl 22  score 10 [keep] [sell]
-  a suit jacket  torso  lvl 33  score 30  (above your level) [keep] [sell]
-  ...
-REVIEW (1)
-  a bright red ball  Trash [keep] [sell]
-UNKNOWN (0)
-CONSUMABLE (8): (!(Griffon's Blood)!), Master of Riddles x2, Academy Black Lotus Potion x2, ...
-PROTECTED (2): Aylorian Academy canoe, Vladia's Shopping Bag
-KEPT (2): Daily Blessing Campaign Reset Token, Daily Blessing Reset Token
-In bags (not planned): 6 items
-  ...
-Keys on the keyring (not planned): 6
-Totals: SELL 0, DISPOSE 0, OWNED 0, GEAR 15, REVIEW 1, UNKNOWN 0, CONSUMABLE 8, PROTECTED 2, KEPT 2
-Dry run: nothing was sent except read-only commands.
-Links act only when clicked; [sell these]/[dispose these] ask for confirmation first.
-```
-
-- SELL shows `list value`: the item's value from `invdetails`, **not** what a shop pays.
-- DISPOSE: `nosell`, value 0, a `disposeNames` match, or "shop refused" (a shop said it was not interested). OWNED items need `destroy`, which stays manual: invclean never touches them.
-- GEAR: wear location, level, score; `(above your level)` when GMCP gives your level.
-- UNKNOWN: an item that needed `invdetails` and has none (timeout, or more than `deepMax` items).
-- Identical lines collapse to `x2` (only when every shown field and the allowed links match); a link on such a line acts on one of them.
-
-Classification, first match wins: kept (K) → protectNames → unique / `held` → owner → protected types (container, key, boat, ...) → no details (UNKNOWN) → shop refused (DISPOSE) → sellNames / disposeNames → consumable types (scroll, wand, stave, potion, drink, food, pill) → `nosell` / value 0 (DISPOSE) → gear types (GEAR, or SELL with gearPolicy "sell") → sellTypes (SELL) → REVIEW.
-
-### Acting on the plan (0.3.0)
-
-Links in the plan (Mudlet `echoLink`; nothing happens until you click):
-
-| Where | Links |
-|---|---|
-| SELL header | `[sell these N]`: opens the confirmation screen (same as `invclean sell`) |
-| DISPOSE header | `[dispose these N]`: opens the confirmation screen (same as `invclean dispose`) |
-| SELL, DISPOSE lines | `[keep]` |
-| GEAR, REVIEW, UNKNOWN lines | `[keep]`, plus `[sell]` / `[dispose]` only when allowed (no disabled links) |
-| OWNED, PROTECTED, CONSUMABLE, KEPT | none |
-
-A per-item click acts on that ONE item at once (the click is the confirmation). Batch links only show the list; `[confirm]` or `invclean confirm` runs it.
-
-What may be done to what (checked again at execution, so a stale or crafted link cannot bypass it):
-
-| Action | Allowed |
-|---|---|
-| keep | any top-level item that is not kept and not OWNED |
-| sell | SELL, GEAR, REVIEW with cached `invdetails`; never `nosell` or value 0, unique, held, owned, kept, PROTECTED, CONSUMABLE, UNKNOWN |
-| dispose (`drop <id>`, then `sacrifice <id>`) | DISPOSE, and GEAR/REVIEW that are `nosell` or value 0; with details; never kept, PROTECTED, OWNED, CONSUMABLE, unique, held |
-
-Items in bags and keyring keys are never acted on.
-
-Every action: a fresh scan; the item must still be at the top level with the same name, level and type as when it was listed, and must still pass the table above after classifying it again now. Then one command at a time, `actionDelayMs` apart; the sacrifice follows its drop the moment "You drop <name>." is seen. Each reply (the lines up to the next prompt) must be exactly the expected message for that item. On anything else (e.g. "You can't do that here."), on 3 s without a prompt, or on `invclean stop`, nothing more is sent and the summary shows what was done, what was not, and the raw reply. A drop whose sacrifice is not confirmed is reported as "may still be on the floor (check `look`)".
-
-After a batch: items sold and total gold (from the "for N gold" replies), items the shop refused (remembered in `refused.lua`, so the next plan lists them under DISPOSE), items dropped and sacrificed, anything unrecognized; then a fresh scan reports anything that should be gone but is still carried.
-
-Files in `<profile>/aard-invclean-data/`: `actions.log` (every command sent and every reply line during actions, timestamped; rotated to `actions.log.1` at about 200 KB), `unknown-replies.txt` (each unrecognized reply, to paste back so the parser can learn it, e.g. a rewarded sacrifice), `refused.lua`.
 
 ### Rules file
 
@@ -131,62 +134,59 @@ return {
 
 Names are case-insensitive substrings of the clean name (so `"bus"` would also match "a **bus**inesslike skirt"; the template says `"school bus"`); `pat:` entries are Lua patterns. A syntax error or a wrong value prints one line and the defaults are used.
 
+Classification, first match wins: kept, protectNames, unique / held, owner (OWNED), protected types, no details (UNKNOWN), consumable types, your disposal mark (MARKED), nosell / value 0 (MARKED, automatic), sellNames (SELL), disposeNames (MARKED "rule"), shop refusal (REFUSED), gear types (GEAR, or SELL with gearPolicy "sell"), sellTypes (SELL), else REVIEW.
+
 ### Settings
 
 Optional file `<profile>/aard-invclean-data/config.lua`, read at install / profile load:
 
 ```lua
-return { keyWarnDays = 5 }
+return { cleanGear = false, actionDelayMs = 500 }
 ```
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `cleanGear` | true | `invclean clean` also offers GEAR (run eqcheck first) |
+| `cleanReview` | true | `invclean clean` also offers REVIEW items |
+| `actionDelayMs` | 300 | Milliseconds between two actions (the sacrifice after its drop is never delayed) |
 | `keyWarnDays` | 3 | Highlight keys with less time left than this |
-| `timeout` | 5 | Seconds to wait for each block |
-| `sendDelay` | 0.25 | Minimum seconds between commands |
+| `timeout` | 5 | Seconds to wait for each scan block |
+| `sendDelay` | 0.25 | Minimum seconds between scan commands |
 | `promptPattern` | `^%[%d+/%d+hp .-%] >` | Lua pattern for the game prompt |
 | `deepDelayMs` | 150 | Milliseconds between two `invdetails` commands |
-| `deepMax` | 80 | At most this many `invdetails` per run; rerun to continue (cached items are skipped) |
-| `actionDelayMs` | 300 | Milliseconds between two actions (the sacrifice after its drop is never delayed) |
+| `deepMax` | 80 | At most this many `invdetails` per run; rerun to continue |
 
-The 3 s reply timeout for actions is fixed and cannot be set.
-
-Unknown keys and wrong types are reported and ignored.
+The 3 s reply timeout for actions is fixed. Unknown keys and wrong types are reported and ignored.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/invclean/` | Pure Lua 5.1 modules, no Mudlet APIs |
-| `mudlet/main.lua` | The Mudlet glue: one trigger, the `invclean` alias, timers, printing, cleanup |
+| `mudlet/main.lua` | The Mudlet glue: one trigger, the `invclean` alias, timers, printing, the one `send()`, cleanup |
 | `tools/` | `build.lua` (makes the package), `packager.lua` (used by the build and the tests; holds the version) |
 | `tests/` | `run.lua`, helpers and tests |
 | `fixtures/` | Raw captured game output (see `fixtures/README.md`). Never edited |
-| `docs/formats.md` | The output formats as learned from the fixtures, and what is unconfirmed |
+| `docs/formats.md` | Game output formats, the by-id commands and replies, and what is unconfirmed |
 | `docs/mudlet.md` | Mudlet APIs used, install/uninstall, manual checklist |
 
 ## Modules
 
 | Module | Main functions |
 |---|---|
-| `invclean.itemdata` | `parse(text)` → `{ blocks, notes }`; `parseLine(line, containerId)`, `parseTag(line)`, `find(parsed, kind, containerId)`, `TYPE_NAMES` |
-| `invclean.invdetails` | `parse(text)` → `{ items, notes }`; `parseBlock`, `parseHeader`, `timerSeconds` |
-| `invclean.messages` | `keepAdded`, `sold`, `valueQuote`, `notInterested`, `dropped`, `notImpressed`, `parse(line)` |
-| `invclean.showskill` | `parseHeader(line)`, `parse(text)` → `{ { sn, name }, ... }` |
-| `invclean.invfilter` | `parse(text)` → `{ status, rows, keyring, error }`; `parseRow(line)` |
-| `invclean.capture` | `new{...}` → `expect(kind, meta)`, `feed(line)` → consumed, hide; `timeout`, `tick`, `cancel` |
-| `invclean.scan` | `new{send, timer, cancelTimer, clock, config, onEvent}` → `scan(onDone)`, `deep(items, {onItem}, onDone)`, `stop()`, `feed(line)`; `ALLOWED`, `isAllowed(cmd)` |
-| `invclean.rules` | `defaults()`, `load(path)` → rules, message, warnings; `validate`, `ensureFile`, `matchName`, `summary`, `TEMPLATE` |
-| `invclean.classify` | `needsDetails(item, rules)`, `classify(item, details, rules, ctx)` → `{ category, reason }`; `CATEGORIES` |
-| `invclean.cache` | `new()`, `load(path)` → cache, warning; `:get(item)`, `:put(item, details, now)`, `:save(path, now)`, `:count()`, `:clear()` |
-| `invclean.plan` | `select(inventory, rules, cache, max)`, `model(scan, opts)`, `build(model, {all, links})`, `plain(lines)` |
-| `invclean.actions` | `build(kind, id)` (the only maker of a mutating command), `isAllowed`, `isMutating`, `check(kind, item, details, verdict)`, `revalidate`, `judge(cmdKind, item, lines)`, `prepare`, `checkPending`, `confirmLines` |
-| `invclean.execute` | `new{send, timer, cancelTimer, config, onLog, onUnknown}` → `run(steps, check, onDone)`, `feed(line)`, `stop()`; `summary(result)`, `verify(result, scan)` |
-| `invclean.actionlog` | `new{path, unknownPath, now, maxBytes}` → `write(kind, text)`, `unknown(cmd, lines, why)`; `tail(path, n)` |
-| `invclean.refused` | `new()`, `load(path)`, `:add(item, keeper, now)`, `:set()`, `:save(path)`, `:clear()` |
-| `invclean.report` | `model(scanResult, config)`, `build(model)`, `plain(lines)`, `formatTime(seconds)`, `HELP` |
-| `invclean.screen` | `decide(line, opts)` → `"keep"`, `"delete"` or `"strip", text` |
-| `invclean.colors`, `invclean.util`, `invclean.config` | Helpers and settings (copied from aard-inveq) |
+| `invclean.itemdata` | `parse(text)`, `parseLine(line, containerId)`, `parseTag(line)`, `find(parsed, kind, containerId)`, `TYPE_NAMES` |
+| `invclean.invdetails` | `parse(text)`, `parseBlock`, `parseHeader`, `timerSeconds` |
+| `invclean.messages` | `keepAdded`, `sold`, `valueQuote`, `notInterested`, `dropped`, `notImpressed`, `sacrificed`, `crumbled`, `parse(line)` |
+| `invclean.showskill`, `invclean.invfilter` | Parsers for `showskill` and `inv filter` output |
+| `invclean.capture`, `invclean.scan` | Read-only scan: `invdata`, `keyring data`, `invdata <id>`, `invdetails <id>` |
+| `invclean.rules`, `invclean.classify` | The rules file; `classify(item, details, rules, { marks })` returns `{ category, reason, auto, manual, keeper, time }` |
+| `invclean.cache` | The `invdetails` cache |
+| `invclean.marks` | `marks.lua`: `markDispose`, `markRefused`, `remove`, `cleanup(scan)`, `syncAuto`, `summary`, `load`, `save` |
+| `invclean.actions` | `build(kind, id)` (the only maker of a mutating command), `isAllowed`, `check`, `revalidate`, `autoMarks`, `judge`, `candidates` / `prepare` (clean, dispose, markall), `checkPending`, `confirmLines` |
+| `invclean.execute` | The action queue: `run(steps, check, onDone)`, `feed(line)`, `stop()`; `summary`, `verify` |
+| `invclean.actionlog` | `actions.log` and `unknown-replies.txt` |
+| `invclean.plan`, `invclean.report`, `invclean.screen` | The plan, the report, screen decisions |
+| `invclean.colors`, `invclean.util`, `invclean.config` | Helpers and settings |
 
 ## Build and test
 

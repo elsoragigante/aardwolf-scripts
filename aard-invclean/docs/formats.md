@@ -130,7 +130,11 @@ So every action targets one item by its full id, the decimal form of the `invdat
 
 **Confirmed in the game (fixtures 10, 11, 13):** all four work by object id and reply with the same texts as the name forms: `Keep status added to Some Bellybutton lint.` plus the NOTE; `You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold.`; `You drop a bright orange suit.`; `The Foundation gives you 3 gold coins for a bright orange suit.` Each reply started on the previous prompt's line.
 
-**Still ASSUMED, never observed:** the by-id `sell` refusal ("not interested"). Every reply that does not match is treated as an error (the queue stops, the lines go to `unknown-replies.txt`), so a different text stops the package instead of being misread.
+**Still ASSUMED, never observed:**
+- the reply to a refused `sell <id>` (assumed to be the name form's `<keeper> is not interested in <name>.`, fixture 07);
+- the reply when selling outside a shop (unknown; any text the package does not recognize stops the run, so `invclean clean` outside a shop stops at the first item with nothing further sent).
+
+Every reply that does not match is treated as an error (the queue stops, the lines go to `unknown-replies.txt`), so a different text stops the package instead of being misread.
 
 ### Replies the executor accepts
 
@@ -139,7 +143,7 @@ The lines after the command up to the next prompt (blank lines ignored; the repl
 | Command | Accepted | Outcome |
 |---|---|---|
 | `sell <id>` | `You sell <name> to <keeper> for N gold.` | sold, N gold |
-| `sell <id>` | `<keeper> is not interested in <name>.` | refused: the id goes to `refused.lua` |
+| `sell <id>` | `<keeper> is not interested in <name>.` | refused: remembered in `marks.lua` (kind "refused"), shown as REFUSED |
 | `keep <id>` | `Keep status added to <name>.` plus the two `**NOTE: ... keepflag ...` lines (fixture 06) | kept |
 | `drop <id>` | `You drop <name>.` | dropped: the sacrifice is sent at once, without waiting for the prompt |
 | `sacrifice <id>` | `<god> is not impressed with <name>.` | disposed |
@@ -152,7 +156,23 @@ Anything else: unknown. Includes error texts (`You can't do that here.`, `You do
 
 - `actions.log`: `[YYYY-MM-DD HH:MM:SS] KIND text`, KIND one of `FLOW` (a batch or click starts), `SEND`, `RECV` (each line while waiting for a reply), `SKIP` (failed the check right before sending), `REFUSED` (a string the gate refused), `TIMEOUT`, `STOP`, `BEGIN`/`END`, `RESULT` (the summary), `VERIFY`, `INVALID`. Renamed to `actions.log.1` past 200 KB.
 - `unknown-replies.txt`: `=== <time>  after: <command>  (<reason>)` followed by the raw reply lines.
-- `refused.lua`: `return { version = 1, ids = { ["<id>"] = { name, level, keeper, at } } }`, read in an empty environment; unreadable means empty.
+- `marks.lua` (0.4.0; replaces 0.3.0's `refused.lua`, which is no longer read):
+
+```lua
+-- aard-invclean marks (dispose marks and shop refusals). Edit with `invclean mark/unmark`.
+return {
+  ["entries"] = {
+    ["4001805058"] = { ["kind"] = "dispose", ["reason"] = "user", ["name"] = "a bright orange suit",
+      ["level"] = 7, ["type"] = 7, ["time"] = 1765200000 },
+    ["4001790719"] = { ["kind"] = "refused", ["reason"] = "refused by Master Weaponsmith Xena",
+      ["keeper"] = "Master Weaponsmith Xena", ["name"] = "Some Bellybutton lint", ["level"] = 24,
+      ["type"] = 7, ["time"] = 1765200000 },
+  },
+  ["version"] = 1,
+}
+```
+
+  Keyed by object id as a string. `kind` "dispose" (reason "user", "refused by <keeper>", or automatic "nosell", "value 0", "rule") or "refused". Read in an empty environment; a corrupt file is ignored with one warning; bad entries are dropped one by one.
 
 ## Messages
 
@@ -216,6 +236,6 @@ Parser: `invclean.invfilter` → `{ status = "ok"|"empty"|"error", rows, keyring
 - `destroy` and disposal of owned items: not captured. (`destroy` stays manual.)
 - What the game sends after a crumble for the already-sent `sacrifice <id>` (probably an error such as "You don't see that here."; not captured). It arrives after the step is judged and is not checked; if it came later than `actionDelayMs` it would land in the next command's reply and stop the queue (safe).
 - The by-id `drop <id>` and `sacrifice <id>`, and the by-id sell refusal (see "Object ids"). `keep <id>` and `sell <id>` are confirmed (fixtures 10, 11).
-- What `sell <id>` replies outside a shop, and what `keep <id>` replies for an item already kept.
-- Whether a shop's "not interested" depends on the shop (item type it trades in) rather than the item: `refused.lua` currently remembers the id for every shop.
+- What `sell <id>` replies outside a shop, what a refused `sell <id>` replies, and what `keep <id>` replies for an item already kept.
+- Whether a shop's "not interested" depends on the shop (item type it trades in) rather than the item. Since 0.4.0 a refusal only annotates (REFUSED) and `clean` offers the item again at the next shop.
 - Whether items inside bags are protected from `sell all` / `drop all`: unknown.

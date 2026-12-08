@@ -176,8 +176,9 @@ M.TEMPLATE = [==[
 -- "pat:^a gate key$".
 --
 -- Order (first match wins): kept (K) > protectNames > unique/held > owned >
--- protected types > sellNames / disposeNames > consumables > nosell or
--- value 0 (dispose) > gear > sellTypes > review.
+-- protected types > no details > consumables > your disposal marks >
+-- nosell or value 0 (marked for disposal) > sellNames > disposeNames
+-- (marked for disposal) > shop refusals > gear > sellTypes > review.
 -- Items inside bags are never planned.
 return {
   -- Never planned, whatever else matches.
@@ -194,7 +195,9 @@ return {
   sellNames = {
   },
 
-  -- Planned for DISPOSE: drop + sacrifice (protections still win).
+  -- Marked for disposal automatically (`invclean dispose` drops and
+  -- sacrifices marked items after a confirmation). Protections and
+  -- consumables still win.
   disposeNames = {
   },
 

@@ -22,7 +22,7 @@ One script folder `aard-invclean` holding one script `invclean`. At run time the
 | `getEpoch()` | clock | Docs |
 | `getMudletHomeDir()` | data folder `<profile>/aard-invclean-data/` (`config.lua`, `rules.lua`, `cache.lua`) | Docs |
 | `lfs.mkdir(path)` | create the data folder before writing `rules.lua` / `cache.lua` | Mudlet ships LuaFileSystem as the global `lfs` (Mudlet wiki, "Lua libraries"). **Not run** by this package; guarded with `type(lfs) == "table"` and `pcall` |
-| `io.open`, `os.remove`, `os.rename`, `os.date` | rules template, cache, `refused.lua`, `actions.log` (append, rotation), `unknown-replies.txt` | Standard Lua 5.1 |
+| `io.open`, `os.remove`, `os.rename`, `os.date` | rules template, cache, `marks.lua`, `actions.log` (append, rotation), `unknown-replies.txt` | Standard Lua 5.1 |
 | `gmcp.char.status.level` | character level for "(above your level)" in GEAR | Aardwolf GMCP `char.status` (from `help gmcp`, not captured here). Read inside `pcall`; absent GMCP means the remark is left out |
 | `loadfile`, `setfenv`, `pcall` | settings file, run in an empty environment | Standard Lua 5.1 |
 | `registerNamedEventHandler("invclean", "uninstall", "sysUninstallPackage", fn)`, `deleteNamedEventHandler` | cleanup on uninstall (falls back to `registerAnonymousEventHandler` / `killAnonymousEventHandler`) | Docs; aard-inveq's uninstall was checked in Mudlet |
@@ -91,10 +91,32 @@ Do these in order and stop at the first surprise; `invclean stop` aborts at any 
 - Step 5: done with a `disposeNames` rule (fixture 13). `invclean dispose` listed exactly the lvl 7 suit; `confirm` sent `drop 4001805058` then `sacrifice 4001805058` at once. The god rewarded it (3 gold), a reply 0.3.0 did not know: it stopped, warned "may still be on the floor", and `look` showed the suit was gone. Since this fix the reward and `crumbles into dust` are accepted (fixtures 12, 13).
 - Seen: one or two bare prompts stay on screen during each fresh scan and after the reply. Cosmetic.
 
+### 0.4.0: the workflow (not yet run in Mudlet)
+
+Do these in order with your real inventory and stop at the first surprise; `invclean stop` aborts at any time. Take `"bright orange suit"` out of `disposeNames` first if it is still there.
+
+1. **Install and help.** Uninstall 0.3.0, install `build/aard-invclean.mpackage` (0.4.0). Error console clean. `invclean help` shows the 7-step loop and plan, clean, mark, unmark, dispose, keep, marks, stop, log.
+2. **After a hunt.** Run `eqcheck` and wear your upgrades. Then `invclean plan`. Check:
+   - the top line `[clean up: sell everything eligible]  [dispose marked (N)]`, then one sentence explaining the loop;
+   - sections in this order: SELL, GEAR, REVIEW, REFUSED, UNKNOWN, MARKED FOR DISPOSAL, OWNED, then one line each for CONSUMABLE, PROTECTED, KEPT;
+   - GEAR shows wear location, level, score, and "(above your level)" where it applies;
+   - `[keep]` and `[mark for disposal]` on SELL/GEAR/REVIEW lines; only `[keep]` on UNKNOWN; no links on your bag, canoe, potions, tokens, parts bag or rusted key;
+   - any nosell or value-0 loot is already under MARKED FOR DISPOSAL with reason `nosell` / `value 0`, and the Academy potions are still under CONSUMABLE.
+   Click `[keep]` on one harmless item: `Kept:` then `verified`. `unkeep` it by hand afterwards if you like.
+3. **The clean screen, cancelled.** Type `invclean clean`. Check the list: grouped by category, name, level, id, score and "(above your level)" for gear, the count, the total list value labelled NOT the shop price, and "Gear is included: run eqcheck and keep your upgrades first." when gear is in it. Nothing from MARKED, UNKNOWN, KEPT, PROTECTED or CONSUMABLE. Click `[cancel]`: `clean cancelled; nothing was sent`.
+4. **Clean in a shop.** At Xena's, `invclean clean`, then `[confirm]`. One `sell <id>` per item; `Sold N items for G gold`; `verified`. Compare your gold and `inv`. `invclean log` shows no `drop` or `sacrifice`.
+5. **A refused item.** When a shop answers "is not interested in ..." for something that looks sellable (a nosell item is marked automatically and never offered, so this needs an item this shop rejects), the summary lists it under REFUSED with `[keep]` and `[mark for disposal]`. `invclean plan` shows it under REFUSED with the keeper and how long ago. Click `[mark for disposal]` (or `[mark all N for disposal]`, then `[confirm]`): it moves to MARKED FOR DISPOSAL with reason `refused by <keeper>`, and nothing is sent to the game. **This is the first time the by-id refusal reply is seen: paste it back.**
+6. **Dispose.** Anywhere quiet: `invclean dispose`. The list shows every marked item with its reason and "These items will be dropped and sacrificed. This cannot be undone." `[confirm]`: `drop <id>` then `sacrifice <id>` per item, a rewarded sacrifice or a crumble counts as done, `Dropped and sacrificed (G gold)`, `verified`. Check `look` (nothing on the floor) and `inv`. `invclean marks` then shows only what is left.
+7. **Outside a shop.** Away from any shop, `invclean clean`, `[confirm]`. It must stop at the first reply (`Stopped: unrecognized reply after 'sell <id>'` with the raw line) with nothing further sent and nothing dropped. **Paste that reply back** (it is also in `unknown-replies.txt`).
+8. **Stop, log, marks.** With three or more items in a clean list (raise `actionDelayMs` to 2000 in `config.lua` and reload to have time), `[confirm]` and type `invclean stop` after the first: `Stopped by invclean stop.`, `Not sent (N)`. Then `invclean log` (path and last 20 lines) and `invclean marks` (counts per reason; `invclean marks clear` only asks for `invclean marks clear confirm`).
+9. **Clean up.** Error console clean; uninstall (no `invclean` alias, `lua invclean` prints `nil`), reinstall; `aard-invclean-data/` keeps `rules.lua`, `cache.lua`, `marks.lua`, `actions.log`.
+
 ## Still not verified
 
 - Everything above, in Mudlet, for this package.
-- A shop's "not interested" reply to `sell <id>` (the other by-id replies are confirmed: fixtures 10, 11, 13).
+- A shop's "not interested" reply to `sell <id>`, and the reply to `sell <id>` outside a shop (the other by-id replies are confirmed: fixtures 10, 11, 13).
+- All of 0.4.0 in Mudlet (marks, clean, REFUSED, MARKED, bulk dispose).
+- The bare prompts left on screen during scans: `deleteLine()` on a bare prompt line seems not to remove it in Mudlet (fixtures 10, 11, 13 show them during scans, when the package tries to delete them). Not changed in 0.4.0: hiding them needs a look at how Mudlet delivers GA-terminated prompt lines to triggers.
 - The reply to `sell <id>` outside a shop and to `keep <id>` on a kept item (unknown: they stop the queue and are written to `unknown-replies.txt`).
 - Whether a channel or market line can arrive between a command and its prompt (it would stop the queue as an unrecognized reply: safe, but annoying in busy areas).
 - The batch confirmation screen's `[confirm]` / `[cancel]` links (plan links were clicked and worked).

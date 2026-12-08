@@ -7,7 +7,7 @@ Mudlet (Lua) scripts for [Aardwolf](https://www.aardwolf.com/). Each script fami
 | Folder | What it does |
 |---|---|
 | [`aard-inveq/`](aard-inveq/README.md) | `eqcheck`: compares carried equipment with worn equipment and lists upgrades and items for empty slots |
-| [`aard-invclean/`](aard-invclean/README.md) | `invclean`: inventory report, `invdetails` deep scan with a cache, `invclean plan` driven by a rules file, and confirmed sell / keep / drop + sacrifice actions by object id with revalidation and stop-on-anomaly. Inventory cleanup, Session 3 of a series (keep and sell by id checked in Mudlet; batches and dispose not yet) |
+| [`aard-invclean/`](aard-invclean/README.md) | `invclean`: inventory report, `invdetails` deep scan with a cache, `invclean plan` driven by a rules file, and the cleanup loop: keep, clean (sell only) at a shop, mark what shops refuse, one bulk dispose; every command by object id, confirmed, re-checked, stopped on any unknown reply. 0.4.0 (by-id keep/sell/drop/sacrifice checked in Mudlet; 0.4.0 itself not yet) |
 | [`aard-baseui/`](aard-baseui/README.md) | An edited copy of the script from Mudlet's base UI with an Aardwolf text map panel, packaged so it can be edited in the repository and rebuilt |
 
 ## How the repository is organized
