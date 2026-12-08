@@ -49,9 +49,16 @@ The manual checklist passed:
 - Uninstall removes the alias, the trigger and the `inveq` global; recordings in `aard-inveq-data/` survive; reinstalling works.
 - Text echoed from a trigger onto a line that is then deleted is lost. Output from triggers and timers goes through `tempTimer(0, ...)`, which prints after the line.
 
+## Checked in Mudlet: Session 3 (2026-12-07)
+
+- Install of 0.3.0 and `inveq help` with the eqcheck lines: works.
+- `eqcheck`: scan, then the report (4 upgrades, the `second` and medal2-4 entries, the "Not checked: above" line, the footer). Printed after the scan, nothing echoed onto a deleted line.
+- `eqcheck deep`: 61 carried items looked up, progress every 10, report with the `above` entry and the deep summary.
+- GMCP: Mudlet fills `gmcp.char` on this profile without any setup. Keys are lowercase as Aardwolf sends them: `gmcp.char.status.level` and `gmcp.char.base.level` (both 28). `inveq level` reports `gmcp.char.status.level`. Also present: `char.base` (tier, remorts), `char.stats`, `char.maxstats`, `char.vitals`, `char.worth`.
+
 ## Still not verified
 
-- Session 3 APIs in a real Mudlet: `fg` with the color names above, `echoLink` with a string command and the format flag, whether `gmcp.char.status.level` is filled on this profile (`inveq level` and `lua display(gmcp.char)` tell), and that a literal `<` or `>` in item names prints correctly (the report uses `echo`, not `cecho`, so no tag parsing should happen).
+- Session 3 APIs in a real Mudlet: `fg` with the color names above, `echoLink` with a string command and the format flag, and that a literal `<` or `>` in item names prints correctly (the report uses `echo`, not `cecho`, so no tag parsing should happen).
 - Whether Aardwolf's level limit for wearing matches `char.status.level` exactly (tier or remort bonuses). `eqcheck deep` drops items above that level; `inveq level` shows which level it uses.
 
 - Whether Mudlet's own uninstall would remove temp triggers, aliases and timers by itself. The package does not depend on it: its `sysUninstallPackage` handler kills them first.
