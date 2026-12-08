@@ -7,7 +7,8 @@
 -- item    : an invdata row (invclean.itemdata)
 -- details : the parsed invdetails for it (invclean.invdetails) or nil
 -- rules   : invclean.rules table (invclean.rules.defaults() when nil)
--- ctx     : optional { needed = bool } (default: needsDetails(item, rules))
+-- ctx     : optional { needed = bool (default: needsDetails(item, rules)),
+--                     refused = { ["<id>"] = true } shop-refused ids (Session 3) }
 --
 -- Order, first match wins:
 --   1  flag K                                   -> KEPT
@@ -16,6 +17,8 @@
 --   4  details.owner                            -> OWNED      (needs destroy)
 --   5  type in protectedTypes                   -> PROTECTED  "type <name>"
 --   *  needed details but have none             -> UNKNOWN    "no details"
+--   *  id in ctx.refused (a shop said "not       -> DISPOSE    "shop refused"
+--      interested"), unless a consumable type
 --   6  name in sellNames / disposeNames         -> SELL / DISPOSE
 --   7  type in consumableTypes                  -> CONSUMABLE (never sold or disposed)
 --   8  details flag "nosell" / value 0          -> DISPOSE    "nosell" / "value 0"
@@ -85,6 +88,11 @@ function M.classify(item, details, rules, ctx)
     return result("PROTECTED", "type " .. typeName(item))
   end
   if needed and not details then return result("UNKNOWN", "no details") end
+
+  if ctx.refused and ctx.refused[string.format("%.0f", item.id or 0)]
+    and not has(rules.consumableTypes, item.type) then
+    return result("DISPOSE", "shop refused")
+  end
 
   entry = rulesmod.matchName(item.name, rules.sellNames)
   if entry then return result("SELL", "sellNames '" .. entry .. "'") end

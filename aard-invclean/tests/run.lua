@@ -23,6 +23,8 @@ local files = {
   "test_rules",
   "test_classify",
   "test_plan",
+  "test_actions",
+  "test_execute",
   "test_safety",
   "test_glue",
   "test_deep",

@@ -29,6 +29,7 @@ function M.new(opts)
   m.send = function(cmd)
     m.sent[#m.sent + 1] = cmd
     local resp = m.responses[cmd]
+    if type(resp) == "function" then resp = resp(cmd) end
     if resp then
       add(m.now + m.latency, function()
         for _, line in ipairs(util.toLines(resp)) do

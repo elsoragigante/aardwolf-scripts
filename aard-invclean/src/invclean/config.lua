@@ -24,6 +24,15 @@ M.deepDelayMs = 150
 -- continues (cached items are skipped).
 M.deepMax = 80
 
+-- Actions (Session 3): milliseconds between two actions of a batch. The
+-- sacrifice after a successful drop is sent at once, never delayed.
+M.actionDelayMs = 300
+
+-- Seconds to wait for the prompt after a mutating command; no reply in time
+-- stops the queue. Fixed on purpose: not in TYPES, the settings file cannot
+-- change it.
+M.actionTimeout = 3
+
 -- Name of the installed Mudlet package (config.lua `mpackage`).
 M.packageName = "aard-invclean"
 
@@ -31,6 +40,7 @@ M.packageName = "aard-invclean"
 M.TYPES = {
   timeout = "number", sendDelay = "number", promptPattern = "string",
   keyWarnDays = "number", deepDelayMs = "number", deepMax = "number",
+  actionDelayMs = "number",
 }
 
 -- Copy known keys of `overrides` into `cfg`. Returns a list of warnings for

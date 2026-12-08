@@ -128,6 +128,13 @@ local function ser(v, indent, out)
   end
 end
 
+-- Any table as a Lua literal with sorted keys (also used by invclean.refused).
+function M.dump(v)
+  local out = {}
+  ser(v, "", out)
+  return table.concat(out)
+end
+
 function M.serialize(c, now)
   local out = { "-- aard-invclean invdetails cache. Safe to delete.\nreturn " }
   ser({ version = M.VERSION, saved = now, entries = c.entries }, "", out)

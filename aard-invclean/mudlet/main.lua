@@ -6,10 +6,13 @@
 -- catch-all trigger, the `invclean` alias, timers, reading the settings file,
 -- printing and cleanup. All logic lives in src/invclean.
 --
--- READ-ONLY (Sessions 1 and 2): the only send() call is in the scanner's
--- transport below, and the scanner refuses every command but invdata,
--- invdata <id>, keyring data and invdetails <id> (invclean.scan.ALLOWED).
--- `invclean plan` is a dry run: it prints what rules would do, nothing more.
+-- SENDING (Session 3): the only send() call is in gateSend() below. Both the
+-- scanner (read-only: invdata, invdata <id>, keyring data, invdetails <id>)
+-- and the executor (sell <id>, keep <id>, drop <id>, sacrifice <id>, built
+-- only by invclean.actions.build) send through it, and it refuses anything
+-- that is not one of those eight forms (invclean.actions.isAllowed).
+-- `invclean plan` is still a dry run; only its links and the typed commands
+-- sell/dispose/confirm/keep act, and each re-checks against a fresh invdata.
 --
 -- Everything created here is recorded in the global table `invclean` and
 -- removed by invclean.teardown(), which runs:
@@ -46,6 +49,10 @@ local screen = require("invclean.screen")
 local rulesmod = require("invclean.rules")
 local cachemod = require("invclean.cache")
 local plan = require("invclean.plan")
+local actions = require("invclean.actions")
+local execute = require("invclean.execute")
+local actionlog = require("invclean.actionlog")
+local refusedmod = require("invclean.refused")
 
 local HANDLER_USER = "invclean"
 
@@ -59,6 +66,9 @@ invclean = {
   outbox = {},
   handlers = {},   -- { name = ..., id = anonymous id or nil }
   configWarnings = {},
+  pending = nil,      -- a prepared sell/dispose batch waiting for confirm
+  actionActive = false,
+  refusedSends = {},
 }
 
 -- Optional settings file, outside the package folder so it survives upgrades:
@@ -69,6 +79,9 @@ end
 function invclean.configPath() return invclean.dataDir() .. "/config.lua" end
 function invclean.rulesPath() return invclean.dataDir() .. "/rules.lua" end
 function invclean.cachePath() return invclean.dataDir() .. "/cache.lua" end
+function invclean.logPath() return invclean.dataDir() .. "/actions.log" end
+function invclean.unknownPath() return invclean.dataDir() .. "/unknown-replies.txt" end
+function invclean.refusedPath() return invclean.dataDir() .. "/refused.lua" end
 
 -- lfs (LuaFileSystem) ships with Mudlet; creates one folder level.
 local function makeDataDir()
@@ -101,11 +114,31 @@ local function say(text)
 end
 
 -- Print colored lines from invclean.report.build: fg()/echo() per segment.
+-- The Lua code a link runs when clicked. Built only from fixed names and a
+-- digits-only id; anything else gets no link (plain text).
+local function linkCode(link)
+  if type(link) ~= "table" then return nil end
+  if link.batch == "sell" or link.batch == "dispose" then
+    return string.format("if invclean then invclean.prepare(%q) end", link.batch)
+  end
+  if link.confirm then return "if invclean then invclean.confirm() end" end
+  if link.cancel then return "if invclean then invclean.cancel() end" end
+  if actions.ACTIONS[link.kind] and type(link.id) == "string" and string.find(link.id, "^%d+$") then
+    return string.format("if invclean then invclean.click(%q, %q) end", link.kind, link.id)
+  end
+  return nil
+end
+
 local function printSegments(lines)
   for _, segs in ipairs(lines) do
     for _, sg in ipairs(segs) do
       if sg.color then fg(sg.color) end
-      echo(sg.text)
+      local code = sg.link and linkCode(sg.link)
+      if code then
+        echoLink(sg.text, code, sg.hint or "", true)
+      else
+        echo(sg.text)
+      end
       resetFormat()
     end
     echo("\n")
@@ -131,8 +164,44 @@ local function sayLater(entry)
   end)
 end
 
+-- The action log (actions.log, unknown-replies.txt).
+invclean.log = actionlog.new{ path = invclean.logPath(), unknownPath = invclean.unknownPath(),
+  now = clock }
+local function logAction(kind, text)
+  makeDataDir()
+  pcall(invclean.log.write, invclean.log, kind, text)
+end
+
+-- THE ONE send() of this package. Only the eight allowed forms pass.
+local function gateSend(cmd)
+  if not actions.isAllowed(cmd) then
+    invclean.refusedSends[#invclean.refusedSends + 1] = cmd
+    logAction("REFUSED", tostring(cmd))
+    sayLater("refused to send '" .. tostring(cmd) .. "' (not an allowed command)")
+    return false
+  end
+  if invclean.actionActive and not actions.isMutating(cmd) then logAction("SEND", cmd) end
+  send(cmd, false)
+  return true
+end
+
+invclean.executor = execute.new{
+  send = gateSend,
+  timer = function(seconds, fn) return tempTimer(seconds, fn) end,
+  cancelTimer = function(id) killTimer(id) end,
+  config = config,
+  onLog = function(kind, text)
+    logAction(kind, text)
+    if invclean and invclean.debug and kind ~= "RECV" then sayLater("debug " .. kind .. ": " .. tostring(text)) end
+  end,
+  onUnknown = function(cmd, lines, why)
+    makeDataDir()
+    pcall(invclean.log.unknown, invclean.log, cmd, lines, why)
+  end,
+}
+
 invclean.scanner = scan.new{
-  send = function(cmd) send(cmd, false) end,
+  send = gateSend,
   timer = function(seconds, fn) return tempTimer(seconds, fn) end,
   cancelTimer = function(id) killTimer(id) end,
   clock = clock,
@@ -173,6 +242,8 @@ function invclean.onLine()
     debug = invclean.debug,
     promptPattern = config.promptPattern,
   })
+  -- Action replies are watched, never hidden.
+  if invclean.executor:wantsLines() then invclean.executor:feed(current) end
   if action == "delete" then
     deleteLine()
   elseif action == "strip" then
@@ -266,18 +337,69 @@ local function runDeep(scanResult, rules, done)
   if not ok then sayLater(why) end
 end
 
+-- The shop-refused list, loaded from disk on first use.
+local function getRefused()
+  if invclean.refusedList then return invclean.refusedList end
+  local ok, r, warn = pcall(refusedmod.load, invclean.refusedPath())
+  if not ok then r, warn = refusedmod.new(), "refused.lua unreadable, starting empty" end
+  if warn then sayLater(warn) end
+  invclean.refusedList = r
+  return r
+end
+
+-- What classification and the action checks need, read now.
+local function ctxFor(rules)
+  local c = getCache()
+  return { rules = rules, refused = getRefused():set(),
+    lookup = function(item) return c:get(item) end }
+end
+
+-- The rules without creating files or printing (pending-batch checks).
+local function quietRules()
+  local ok, r = pcall(rulesmod.load, invclean.rulesPath())
+  if ok and r then return r end
+  return rulesmod.defaults()
+end
+
+-- A fresh scan while a batch waits for confirm: drop the batch if any of
+-- its items changed (gone, renamed, re-levelled, now kept, ...).
+local function checkPendingAgainst(result)
+  local p = invclean.pending
+  if not p then return end
+  local ok, reasons = actions.checkPending(p, result, ctxFor(quietRules()), clock())
+  if not ok then
+    invclean.pending = nil
+    sayLater("the pending " .. p.kind .. " batch was cancelled, nothing was sent: "
+      .. table.concat(reasons, "; "))
+  end
+end
+
 -- Run the inventory scan, then fn(scanResult) unless stopped or failed.
-local function scanThen(startText, fn)
+-- opts.later: print the start text with sayLater (from triggers/timers);
+-- opts.skipPending: do not check the pending batch (confirm does it itself);
+-- opts.onFail(): runs when the scan stops, fails or cannot start.
+local function scanThen(startText, fn, opts)
+  opts = opts or {}
   local ok, why = invclean.scanner:scan(function(result)
     invclean.lastScan = result
-    if result.status == "stopped" then return sayLater("stopped") end
-    if result.status ~= "ok" then
-      return sayLater("scan " .. tostring(result.status) .. ": "
-        .. table.concat(result.errors or {}, "; "))
+    if result.status == "stopped" then
+      sayLater("stopped")
+      if opts.onFail then opts.onFail() end
+      return
     end
+    if result.status ~= "ok" then
+      sayLater("scan " .. tostring(result.status) .. ": " .. table.concat(result.errors or {}, "; "))
+      if opts.onFail then opts.onFail() end
+      return
+    end
+    if not opts.skipPending then checkPendingAgainst(result) end
     fn(result)
   end)
-  if ok then say(startText) else say(why) end
+  local out = opts.later and sayLater or say
+  if ok then out(startText) else
+    out(why)
+    if opts.onFail then opts.onFail() end
+  end
 end
 
 function invclean.deep()
@@ -306,9 +428,10 @@ function invclean.plan(all)
           lookup = function(item) return c:get(item) end,
           level = charLevel(),
           deepNotes = notes,
+          refused = getRefused():set(),
         })
         invclean.lastPlan = model
-        local lines = plan.build(model, { all = all })
+        local lines = plan.build(model, { all = all, links = true })
         invclean.lastReport = lines
         sayLater(lines)
       end)
@@ -347,6 +470,180 @@ function invclean.cacheInfo(rest)
   say(string.format("cache: %s, %s (%s)", plural(c:count(), "item"), invclean.cachePath(), age))
 end
 
+---------------------------------------------------------------------------
+-- Actions (Session 3). Every path: fresh scan -> actions.revalidate ->
+-- executor, which checks each step again right before sending it.
+
+local function busy()
+  if invclean.executor:isRunning() then return "actions are running (invclean stop aborts)" end
+  if invclean.scanner:isRunning() then return "a scan is already running" end
+  return nil
+end
+
+local function beginActions(label)
+  invclean.actionActive = true
+  logAction("FLOW", label)
+end
+
+local function endActions()
+  if invclean then invclean.actionActive = false end
+end
+
+local function sayLines(lines)
+  for _, l in ipairs(lines) do sayLater(l) end
+end
+
+-- Run steps through the executor, then summarise and verify with a fresh scan.
+local function runSteps(steps, scanResult, ctx)
+  local ok, why = invclean.executor:run(steps, function(kind, target)
+    return actions.revalidate(kind, target, scanResult, ctx)
+  end, function(result)
+    local lines = execute.summary(result)
+    local refusedNow = 0
+    for _, r in ipairs(result.records) do
+      if r.status == "refused" and r.item then
+        getRefused():add(r.item, r.keeper, clock())
+        refusedNow = refusedNow + 1
+      end
+    end
+    if refusedNow > 0 then
+      makeDataDir()
+      local saved, err = getRefused():save(invclean.refusedPath())
+      if not saved then sayLater("could not save " .. invclean.refusedPath() .. ": " .. tostring(err)) end
+    end
+    for _, l in ipairs(lines) do logAction("RESULT", l) end
+    sayLines(lines)
+    scanThen("checking the result with a fresh invdata", function(fresh)
+      local problems = execute.verify(result, fresh)
+      for _, l in ipairs(problems) do logAction("VERIFY", l) end
+      if #problems == 0 then
+        sayLater("verified: the inventory matches the result above")
+      else
+        sayLines(problems)
+      end
+      endActions()
+    end, { later = true, onFail = endActions })
+  end)
+  if not ok then
+    sayLater(why)
+    endActions()
+  end
+end
+
+-- One item, one action: a [keep]/[sell]/[dispose] click or `invclean keep <id>`.
+local function runSingle(kind, target)
+  local b = busy()
+  if b then return say(b .. "; nothing sent") end
+  local rules, msgs = loadRules()
+  for _, m in ipairs(msgs) do say(m) end
+  beginActions(kind .. " " .. tostring(actions.idString(target.id)))
+  scanThen("checking the item against a fresh invdata before '" .. kind .. "'", function(result)
+    local ctx = ctxFor(rules)
+    local ok, why = actions.revalidate(kind, target, result, ctx)
+    if not ok then
+      logAction("SKIP", kind .. " " .. tostring(actions.idString(target.id)) .. ": " .. why)
+      sayLater("not sent: " .. tostring(target.name or actions.idString(target.id)) .. ": " .. why)
+      return endActions()
+    end
+    local snap = actions.snapshot(ok.item)
+    runSteps({ { kind = kind, target = snap } }, result, ctx)
+  end, { onFail = endActions })
+end
+
+-- A per-item link. The id must be in the last plan's snapshot; a stale or
+-- crafted call still goes through the fresh checks.
+function invclean.click(kind, idstr)
+  if not actions.ACTIONS[kind] or type(idstr) ~= "string" or not actions.idString(idstr) then
+    return say("refused: not a valid link; nothing sent")
+  end
+  local snap = invclean.lastPlan and invclean.lastPlan.index and invclean.lastPlan.index[idstr]
+  if not snap then
+    return say("id " .. idstr .. " is not in the last plan; run invclean plan again. Nothing sent.")
+  end
+  runSingle(kind, snap)
+end
+
+-- `invclean keep <id>`: digits only.
+function invclean.keepId(arg)
+  if type(arg) ~= "string" or not string.find(arg, "^%d+$") or not actions.idString(arg) then
+    return say("usage: invclean keep <object id>  (digits only, e.g. invclean keep 4001833296)")
+  end
+  runSingle("keep", { id = arg })
+end
+
+-- `invclean sell` / `invclean dispose` and the header links: show the batch.
+function invclean.prepare(kind)
+  if not actions.BATCH_CATEGORY[kind] then return say("unknown batch") end
+  local b = busy()
+  if b then return say(b) end
+  invclean.pending = nil
+  local rules, msgs = loadRules()
+  for _, m in ipairs(msgs) do say(m) end
+  scanThen("reading the inventory for the " .. kind .. " batch (read-only)", function(result)
+    local p, why = actions.prepare(kind, result, ctxFor(rules), clock())
+    if not p then return sayLater(why .. ". Nothing sent.") end
+    invclean.pending = p
+    sayLater(actions.confirmLines(p))
+  end, { skipPending = true })
+end
+
+function invclean.cancel()
+  if not invclean.pending then return say("nothing to cancel") end
+  local kind = invclean.pending.kind
+  invclean.pending = nil
+  say(kind .. " batch cancelled; nothing was sent")
+end
+
+function invclean.confirm()
+  local p = invclean.pending
+  if not p then return say("nothing to confirm") end
+  local b = busy()
+  if b then return say(b) end
+  invclean.pending = nil   -- one confirm per batch
+  local ok, reasons = actions.checkPending(p, nil, nil, clock())
+  if not ok then
+    return say("the " .. p.kind .. " batch " .. table.concat(reasons, "; ")
+      .. "; nothing sent. Run invclean " .. p.kind .. " again.")
+  end
+  local rules, msgs = loadRules()
+  for _, m in ipairs(msgs) do say(m) end
+  beginActions("batch " .. p.kind .. " (" .. #p.targets .. ")")
+  scanThen("checking the " .. #p.targets .. " items against a fresh invdata", function(result)
+    local ctx = ctxFor(rules)
+    local good, why = actions.checkPending(p, result, ctx, clock())
+    if not good then
+      for _, r in ipairs(why) do logAction("INVALID", r) end
+      sayLater("the " .. p.kind .. " batch is no longer valid, nothing was sent:")
+      sayLines(why)
+      sayLater("run invclean " .. p.kind .. " again to see the current list")
+      return endActions()
+    end
+    local steps = {}
+    for _, t in ipairs(p.targets) do steps[#steps + 1] = { kind = p.kind, target = t } end
+    sayLater(string.format("sending %d %s action%s, %d ms apart (invclean stop aborts)",
+      #steps, p.kind, #steps == 1 and "" or "s", tonumber(config.actionDelayMs) or 300))
+    runSteps(steps, result, ctx)
+  end, { skipPending = true, onFail = endActions })
+end
+
+function invclean.showLog()
+  say("action log: " .. invclean.logPath())
+  local lines = actionlog.tail(invclean.logPath(), 20)
+  if not lines or #lines == 0 then return say("(empty)") end
+  for _, l in ipairs(lines) do echo(l .. "\n") end
+end
+
+function invclean.refusedInfo(rest)
+  local r = getRefused()
+  if rest == "clear" then
+    r:clear()
+    os.remove(invclean.refusedPath())
+    return say("shop-refused list cleared")
+  end
+  say(string.format("shop-refused list: %d item%s, %s", r:count(), r:count() == 1 and "" or "s",
+    invclean.refusedPath()))
+end
+
 function invclean.start()
   local ok, why = invclean.scanner:scan(function(result)
     invclean.lastScan = result
@@ -354,6 +651,7 @@ function invclean.start()
       sayLater("stopped")
       return
     end
+    checkPendingAgainst(result)
     local model = report.model(result, config)
     invclean.lastModel = model
     local lines = report.build(model, config)
@@ -383,8 +681,32 @@ function invclean.command(args)
     invclean.rulesInfo()
   elseif verb == "cache" then
     invclean.cacheInfo(string.lower(rest))
+  elseif verb == "sell" or verb == "dispose" then
+    if rest ~= "" then
+      say("usage: invclean " .. verb .. "  (no arguments: it lists the items and asks for confirmation)")
+    else
+      invclean.prepare(verb)
+    end
+  elseif verb == "confirm" then
+    invclean.confirm()
+  elseif verb == "cancel" then
+    invclean.cancel()
+  elseif verb == "keep" then
+    invclean.keepId(rest)
+  elseif verb == "log" then
+    invclean.showLog()
+  elseif verb == "refused" then
+    invclean.refusedInfo(string.lower(rest))
   elseif verb == "stop" then
-    if not invclean.scanner:stop() then say("nothing to stop") end
+    local any = false
+    if invclean.pending then
+      invclean.pending = nil
+      any = true
+      say("pending batch cancelled")
+    end
+    if invclean.scanner:stop() then any = true end
+    if invclean.executor:stop() then any = true end
+    if not any then say("nothing to stop") end
   elseif verb == "debug" then
     if rest == "on" then
       invclean.debug = true
@@ -401,6 +723,7 @@ end
 function invclean.teardown()
   local self = invclean
   if not self then return end
+  pcall(function() self.executor:shutdown() end)
   pcall(function() self.scanner:shutdown() end)
   if self.outputTimer then pcall(killTimer, self.outputTimer) end
   self.outputTimer = nil

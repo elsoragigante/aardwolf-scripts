@@ -54,7 +54,16 @@ local function fresh(h, opts)
   return fm
 end
 
-local function out(fm) return table.concat(fm.echoed) end
+-- The echoed text without the Session 3 links ([keep], [sell these 2], ...);
+-- links have their own tests (test_actions_glue.lua).
+local function out(fm)
+  local t = table.concat(fm.echoed)
+  t = string.gsub(t, " %[%a+ these %d+%]", "")
+  t = string.gsub(t, " %[keep%]", "")
+  t = string.gsub(t, " %[sell%]", "")
+  t = string.gsub(t, " %[dispose%]", "")
+  return t
+end
 
 local function deepSent(fm)
   local out = {}
@@ -213,7 +222,7 @@ T.test("invclean plan on fixture 04: sections, level, no raw tags", function(c)
   local text = out(fm)
   c.truthy(string.find(text, "created " .. h .. "/aard-invclean-data/rules.lua from the template", 1, true), "template")
   c.truthy(string.find(text, "\nSELL (0)\n", 1, true), "nothing sold by default")
-  c.truthy(string.find(text, "\nDISPOSE (drop + sacrifice later) (0)\n", 1, true), "nothing disposed")
+  c.truthy(string.find(text, "\nDISPOSE (drop + sacrifice) (0)\n", 1, true), "nothing disposed")
   c.truthy(string.find(text, "\nGEAR (compare with eqcheck first) (15)\n", 1, true), "gear")
   c.truthy(string.find(text, "  a businesslike skirt x2  legs  lvl 22  score 10\n", 1, true), "skirts x2")
   c.truthy(string.find(text, "  a suit jacket  torso  lvl 33  score 30  (above your level)\n", 1, true), "above")

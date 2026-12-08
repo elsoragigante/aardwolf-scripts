@@ -218,16 +218,26 @@ function M.plain(lines)
 end
 
 M.HELP = {
-  "invclean commands (read-only: nothing is sold, dropped or changed):",
+  "invclean commands:",
   "  invclean              read invdata, keyring data and each container, then print the report",
   "  invclean deep         also read invdetails for unkept items that need it (cached)",
-  "  invclean plan [all]   dry run: classify every carried item with your rules; 'all' expands every section",
+  "  invclean plan [all]   classify every carried item with your rules (read-only); 'all' expands every section.",
+  "                        Links: [sell these N] / [dispose these N] show a confirmation first;",
+  "                        [keep] [sell] [dispose] on a line act on that ONE item at once, after a fresh check",
+  "  invclean sell         list the SELL items that would be sold (one sell command per object id) and ask to confirm",
+  "  invclean dispose      list the DISPOSE items (drop, then sacrifice, by object id) and ask to confirm",
+  "  invclean confirm      run the listed batch (checked again first; expires after 60 s)",
+  "  invclean cancel       forget the listed batch",
+  "  invclean keep <id>    keep one item by its object id (digits only)",
+  "  invclean stop         abort a scan or the running actions at once; cancels a pending batch",
+  "  invclean log          the action log path and its last 20 lines",
+  "  invclean refused [clear]  items a shop refused (planned as DISPOSE); clear forgets them",
   "  invclean rules        show the rules file path and what is loaded (creates it from a template)",
   "  invclean cache [clear] show or clear the invdetails cache",
-  "  invclean stop         abort a running scan",
   "  invclean debug on|off show captured lines and echo what is sent and captured",
   "  invclean help         this list",
-  "Settings: aard-invclean-data/config.lua in the profile folder (keyWarnDays, timeout, sendDelay, deepDelayMs, deepMax).",
+  "Only sell/keep/drop/sacrifice <object id> are ever sent; owned items (destroy) stay manual.",
+  "Settings: aard-invclean-data/config.lua in the profile folder (keyWarnDays, timeout, sendDelay, deepDelayMs, deepMax, actionDelayMs).",
 }
 
 return M

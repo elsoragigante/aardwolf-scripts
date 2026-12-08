@@ -139,6 +139,7 @@ function M.new(opts)
   env.send = function(cmd)
     fm.sent[#fm.sent + 1] = cmd
     local resp = fm.responses[cmd]
+    if type(resp) == "function" then resp = resp(cmd) end
     if resp then
       local id = nextId()
       fm.timers[id] = { at = fm.now + fm.latency, seq = id, net = true, fn = function()
