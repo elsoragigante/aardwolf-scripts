@@ -25,6 +25,7 @@ local files = {
   "test_plan",
   "test_safety",
   "test_glue",
+  "test_deep",
 
   "test_build",
 }
