@@ -218,6 +218,23 @@ T.test("dispose batch: drop then sacrifice per item, verified", function(c)
   c.eq(world.has("4100000015") or world.has("4100000017"), false)
 end)
 
+T.test("dispose with a rewarded sacrifice (fixture 13's reply text)", function(c)
+  local fm, world = fresh("reward")
+  world.sacrifice = function(cmd)
+    local item = world.floor
+    world.floor = nil
+    return PROMPT .. GOD .. " gives you 3 gold coins for " .. item.name .. ".\n\n" .. PROMPT
+  end
+  fm:input("invclean dispose")
+  fm:run()
+  fm:input("invclean confirm")
+  fm:run()
+  c.eq(mutating(fm), { "drop 4100000015", "sacrifice 4100000015", "drop 4100000017", "sacrifice 4100000017" })
+  c.truthy(has(fm, "Dropped and sacrificed (6 gold):\n  Aylorian Academy training boots (id 4100000015): sacrificed for 3 gold\n"), out(fm))
+  c.truthy(has(fm, "verified"))
+  c.truthy(has(fm, "checking the 2 items against a fresh invdata"))
+end)
+
 T.test("nothing eligible: says so, sends nothing", function(c)
   local fm, world = fresh("none")
   world.remove("4100000011")
@@ -333,7 +350,7 @@ end)
 
 T.test("drop OK, unrecognized sacrifice: stop, 'may still be on the floor'", function(c)
   local fm, world, h = fresh("floor")
-  world.reply["sacrifice 4100000015"] = PROMPT .. "Gaia gives you 3 gold coins for your sacrifice of Aylorian Academy training boots.\n" .. PROMPT
+  world.reply["sacrifice 4100000015"] = PROMPT .. "Gaia frowns upon your offering.\n" .. PROMPT
   fm:input("invclean dispose")
   fm:run()
   fm:input("invclean confirm")
@@ -342,7 +359,7 @@ T.test("drop OK, unrecognized sacrifice: stop, 'may still be on the floor'", fun
   c.truthy(has(fm, "DROPPED, it may still be on the floor (check `look`)"), out(fm))
   c.truthy(has(fm, "is not in the inventory: it may be on the floor (check `look`)"))
   local unknown = readFile(h .. "/aard-invclean-data/unknown-replies.txt")
-  c.truthy(string.find(unknown, "Gaia gives you 3 gold coins", 1, true), "captured for the user")
+  c.truthy(string.find(unknown, "Gaia frowns upon your offering", 1, true), "captured for the user")
 end)
 
 T.test("invclean keep <id>: digits only; owned, kept and bag items refused", function(c)

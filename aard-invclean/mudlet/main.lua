@@ -623,7 +623,8 @@ function invclean.confirm()
   local rules, msgs = loadRules()
   for _, m in ipairs(msgs) do say(m) end
   beginActions("batch " .. p.kind .. " (" .. #p.targets .. ")")
-  scanThen("checking the " .. #p.targets .. " items against a fresh invdata", function(result)
+  scanThen(string.format("checking the %d item%s against a fresh invdata", #p.targets,
+    #p.targets == 1 and "" or "s"), function(result)
     local ctx = ctxFor(rules)
     local good, why = actions.checkPending(p, result, ctx, clock())
     if not good then

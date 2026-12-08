@@ -41,10 +41,10 @@ end)
 
 T.test("unknown-replies.txt: command, reason and the raw lines", function(c)
   local log = actionlog.new{ path = dir .. "/x.log", unknownPath = dir .. "/unknown.txt", now = function() return 0 end }
-  log:unknown("sacrifice 3887166067", { "Gaia gives you 3 gold coins for your sacrifice of boots." }, "unrecognized reply")
+  log:unknown("sacrifice 3887166067", { "Gaia frowns upon your offering." }, "unrecognized reply")
   log:unknown("sell 1", {}, "no reply within 3 s")
   local text = read(dir .. "/unknown.txt")
-  c.truthy(string.find(text, "after: sacrifice 3887166067  (unrecognized reply)\nGaia gives you 3 gold coins for your sacrifice of boots.\n", 1, true), text)
+  c.truthy(string.find(text, "after: sacrifice 3887166067  (unrecognized reply)\nGaia frowns upon your offering.\n", 1, true), text)
   c.truthy(string.find(text, "after: sell 1  (no reply within 3 s)\n(no reply lines)\n", 1, true), text)
 end)
 

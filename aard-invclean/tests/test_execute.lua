@@ -173,7 +173,7 @@ end)
 T.test("drop OK, then an unrecognized sacrifice reply: stop, item may be on the floor", function(c)
   local t = setup({
     ["drop 4100000015"] = DROP_LINE .. "\n" .. PROMPT,
-    ["sacrifice 4100000015"] = "Gaia gives you 3 gold coins for your sacrifice of Aylorian Academy training boots.\n" .. PROMPT,
+    ["sacrifice 4100000015"] = "Gaia frowns upon your offering.\n" .. PROMPT,
   })
   local result
   t.ex:run(t.steps{ { "dispose", "boots" }, { "dispose", "box" } }, t.check, function(res) result = res end)
@@ -185,7 +185,7 @@ T.test("drop OK, then an unrecognized sacrifice reply: stop, item may be on the 
   local text = table.concat(execute.summary(result), "\n")
   c.truthy(string.find(text, "DROPPED, it may still be on the floor (check `look`)", 1, true), text)
   c.eq(t.unknown[1].cmd, "sacrifice 4100000015")
-  c.eq(t.unknown[1].lines, { "Gaia gives you 3 gold coins for your sacrifice of Aylorian Academy training boots." })
+  c.eq(t.unknown[1].lines, { "Gaia frowns upon your offering." })
   -- Verify: the boots are not in the inventory any more -> "may be on the floor".
   local rows = {}
   for _, r in ipairs(W.ROWS) do
@@ -299,4 +299,56 @@ T.test("fixture 10: the manual unkeep reply is not something invclean accepts", 
   local line = string.match(T.fixture("10_keep_by_id_and_unkeep.txt"), "Keep status removed from [^\n]+")
   c.eq(line, "Keep status removed from Some Bellybutton lint.")
   c.eq(actions.judge("keep", LINT, { line }).outcome, "unknown")
+end)
+
+-- Fixtures 12 and 13: the rewarded sacrifice and an item that crumbles when dropped.
+local PROMPT13 = "[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] > "
+local SUIT = { id = 4001805058, name = "a bright orange suit", level = 7, type = 7, flags = {} }
+
+local function replayDispose(item, lines)
+  local sent = {}
+  local ex = execute.new{ send = function(cmd) sent[#sent + 1] = cmd end,
+    timer = function() return {} end, config = CONFIG }
+  ex:run({ { kind = "dispose", target = actions.snapshot(item) } }, function() return { item = item } end,
+    function() end)
+  for _, l in ipairs(lines) do ex:feed(l) end
+  return sent, ex.job.result.records[1], ex
+end
+
+T.test("messages: rewarded sacrifice and crumble (fixtures 12, 13)", function(c)
+  local messages = require("invclean.messages")
+  local f12, f13 = T.fixture("12_manual_drop_crumble_and_rewarded_sac.txt"), T.fixture("13_dispose_by_id_rewarded.txt")
+  c.eq(messages.parse(string.match(f12, "The Foundation gives you [^\n]+")),
+    { kind = "sacrificed", god = "The Foundation", gold = 6, name = "a bright orange suit" })
+  c.eq(messages.parse(PROMPT13 .. string.match(f13, "The Foundation gives you [^\n]+")).gold, 3)
+  c.eq(messages.parse(string.match(f12, "[^\n]+ crumbles into dust%.")),
+    { kind = "crumbled", name = "Some Bellybutton lint" })
+  c.eq(messages.sacrificed("Gaia gives you 1 gold coin for a rock.").gold, 1, "singular (assumed)")
+  c.eq(messages.sacrificed("Bob gives you a sword."), nil)
+  c.eq(messages.sacrificed("You drop a rock."), nil)
+end)
+
+T.test("fixture 13: the real dispose by id (rewarded) is accepted", function(c)
+  local lines = capturedReply("13_dispose_by_id_rewarded.txt", "sending 1 dispose action", "NOT CONFIRMED:")
+  local sent, r = replayDispose(SUIT, lines)
+  c.eq(sent, { "drop 4001805058", "sacrifice 4001805058" })
+  c.eq({ r.status, r.gold, r.dropped, r.floor }, { "disposed", 3, true, nil })
+  local text = table.concat(execute.summary({ records = { r }, notSent = {}, status = "ok" }), "\n")
+  c.eq(text, "Dropped and sacrificed (3 gold):\n  a bright orange suit (id 4001805058): sacrificed for 3 gold")
+  c.eq(actions.judge("sacrifice", { name = "a rock" },
+    { "The Foundation gives you 3 gold coins for a bright orange suit." }).outcome, "unknown", "another item's reward")
+end)
+
+T.test("fixture 12: an item that crumbles on drop counts as disposed", function(c)
+  local util = require("invclean.util")
+  local all = util.toLines(T.fixture("12_manual_drop_crumble_and_rewarded_sac.txt"))
+  -- "You drop ...", "... crumbles into dust.", "", prompt: what follows `drop <id>`.
+  local lines = { all[2], all[3], all[4], all[5] }
+  c.eq(lines[1], "You drop Some Bellybutton lint.")
+  local lint = { id = 4001790720, name = "Some Bellybutton lint", level = 25, type = 7, flags = {} }
+  local sent, r = replayDispose(lint, lines)
+  c.eq(sent, { "drop 4001790720", "sacrifice 4001790720" }, "sacrifice sent at once, before the crumble line")
+  c.eq({ r.status, r.crumbled }, { "disposed", true })
+  c.truthy(string.find(table.concat(execute.summary({ records = { r }, notSent = {}, status = "ok" }), "\n"),
+    "crumbled into dust when dropped", 1, true))
 end)

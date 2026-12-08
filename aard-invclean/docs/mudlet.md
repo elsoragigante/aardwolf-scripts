@@ -88,13 +88,14 @@ Do these in order and stop at the first surprise; `invclean stop` aborts at any 
 
 - Steps 1-3: done (fixture 10). The plan showed links only on GEAR lines; the parts bag and rusted key (PROTECTED) and the kept items had none. `keep 4001790719` was sent once, replied "Keep status added to Some Bellybutton lint." with the NOTE, and was verified; `unkeep lint` by hand worked.
 - Step 4, single item only: a `[sell]` click sent `sell 4001790719` and got "You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold." (fixture 11). The `[sell these N]` / `[confirm]` / `[cancel]` path is still untested (SELL was empty: armor is GEAR by default).
+- Step 5: done with a `disposeNames` rule (fixture 13). `invclean dispose` listed exactly the lvl 7 suit; `confirm` sent `drop 4001805058` then `sacrifice 4001805058` at once. The god rewarded it (3 gold), a reply 0.3.0 did not know: it stopped, warned "may still be on the floor", and `look` showed the suit was gone. Since this fix the reward and `crumbles into dust` are accepted (fixtures 12, 13).
 - Seen: one or two bare prompts stay on screen during each fresh scan and after the reply. Cosmetic.
 
 ## Still not verified
 
 - Everything above, in Mudlet, for this package.
-- That `drop <id>` and `sacrifice <id>` work by object id and reply like the name forms (`keep <id>` and `sell <id>` are confirmed, fixtures 10 and 11).
-- The reply to `sell <id>` outside a shop, to `keep <id>` on a kept item, and to a rewarded sacrifice (all unknown: they stop the queue and are written to `unknown-replies.txt`).
+- A shop's "not interested" reply to `sell <id>` (the other by-id replies are confirmed: fixtures 10, 11, 13).
+- The reply to `sell <id>` outside a shop and to `keep <id>` on a kept item (unknown: they stop the queue and are written to `unknown-replies.txt`).
 - Whether a channel or market line can arrive between a command and its prompt (it would stop the queue as an unrecognized reply: safe, but annoying in busy areas).
 - The batch confirmation screen's `[confirm]` / `[cancel]` links (plan links were clicked and worked).
 - `lfs.mkdir` and writing files in the profile folder from this package.

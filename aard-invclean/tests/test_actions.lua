@@ -270,7 +270,7 @@ T.test("judge: expected replies only (lines from fixtures 06-08)", function(c)
     { "sell", ball, { "You sell a bright red ball to Xena for 1 gold.", "You sell a bright red ball to Xena for 1 gold." } },
     { "sell", ball, { "You drop a bright red ball." } },
     { "drop", boots, { SAC_LINE } },
-    { "sacrifice", boots, { "Gaia gives you 3 gold coins for your sacrifice of Aylorian Academy training boots." } },
+    { "sacrifice", boots, { "Gaia frowns upon your offering." } },
     { "sacrifice", boots, {} },
     { "keep", ball, { "**NOTE: This is NOT the same as a 'keepflag' which is a trivia point" } },
     { "sell", ball, { "**NOTE: This is NOT the same as a 'keepflag' which is a trivia point",

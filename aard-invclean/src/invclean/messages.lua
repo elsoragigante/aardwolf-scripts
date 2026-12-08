@@ -16,6 +16,10 @@
 --     -> { kind = "drop", count = 1, name }
 --   notImpressed("The Foundation is not impressed with Aylorian ... boots.")
 --     -> { kind = "notImpressed", god, name }   (the god's name varies)
+--   sacrificed("The Foundation gives you 6 gold coins for a bright orange suit.")
+--     -> { kind = "sacrificed", god, gold = 6, name }   (rewarded sacrifice, fixtures 12/13)
+--   crumbled("Some Bellybutton lint crumbles into dust.")
+--     -> { kind = "crumbled", name }   (an item destroyed on being dropped, fixture 12)
 --   parse(line) -> the first of the above that matches, or nil
 local util = require("invclean.util")
 
@@ -87,7 +91,27 @@ function M.notImpressed(line)
   return { kind = "notImpressed", god = god, name = name }
 end
 
-local ORDER = { "keepAdded", "sold", "valueQuote", "notInterested", "dropped", "notImpressed" }
+-- A rewarded sacrifice (fixtures 12, 13). "coin" for 1 gold is assumed
+-- (as in the shop's value quote); only "coins" has been seen.
+function M.sacrificed(line)
+  local s = body(line)
+  if not s then return nil end
+  local god, gold, name = string.match(s, "^(.-) gives you ([%d,]+) gold coins? for (.+)%.$")
+  if not god or god == "" then return nil end
+  return { kind = "sacrificed", god = god, gold = util.number(gold), name = name }
+end
+
+-- An item that turns to dust when dropped (fixture 12, right after "You drop").
+function M.crumbled(line)
+  local s = body(line)
+  if not s then return nil end
+  local name = string.match(s, "^(.+) crumbles into dust%.$")
+  if not name then return nil end
+  return { kind = "crumbled", name = name }
+end
+
+local ORDER = { "keepAdded", "sold", "valueQuote", "notInterested", "dropped", "notImpressed",
+  "sacrificed", "crumbled" }
 
 function M.parse(line)
   for _, fn in ipairs(ORDER) do

@@ -128,9 +128,9 @@ So every action targets one item by its full id, the decimal form of the `invdat
 
 `<id>` matches `^%d+$`. `invclean.actions.build` is the only code that makes these strings. Never keywords, never `all`.
 
-**Confirmed in the game (fixtures 10, 11):** `keep <id>` and `sell <id>` work by object id and reply with the same texts as the name forms (`Keep status added to Some Bellybutton lint.` plus the NOTE; `You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold.`), each on the previous prompt's line.
+**Confirmed in the game (fixtures 10, 11, 13):** all four work by object id and reply with the same texts as the name forms: `Keep status added to Some Bellybutton lint.` plus the NOTE; `You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold.`; `You drop a bright orange suit.`; `The Foundation gives you 3 gold coins for a bright orange suit.` Each reply started on the previous prompt's line.
 
-**Still ASSUMED, never observed:** that `drop <id>` and `sacrifice <id>` work by id and reply like the name forms, and the by-id `sell` refusal ("not interested"). Every reply that does not match is treated as an error (the queue stops, the lines go to `unknown-replies.txt`), so a different text stops the package instead of being misread.
+**Still ASSUMED, never observed:** the by-id `sell` refusal ("not interested"). Every reply that does not match is treated as an error (the queue stops, the lines go to `unknown-replies.txt`), so a different text stops the package instead of being misread.
 
 ### Replies the executor accepts
 
@@ -143,8 +143,10 @@ The lines after the command up to the next prompt (blank lines ignored; the repl
 | `keep <id>` | `Keep status added to <name>.` plus the two `**NOTE: ... keepflag ...` lines (fixture 06) | kept |
 | `drop <id>` | `You drop <name>.` | dropped: the sacrifice is sent at once, without waiting for the prompt |
 | `sacrifice <id>` | `<god> is not impressed with <name>.` | disposed |
+| `sacrifice <id>` | `<god> gives you N gold coins for <name>.` (fixtures 12, 13; `coin` for 1 is assumed) | disposed, N gold |
+| `sacrifice <id>` | `<name> crumbles into dust.` (fixture 12: printed after `You drop`, so it lands in the sacrifice's reply) | disposed: the drop destroyed it |
 
-Anything else: unknown. Includes error texts (`You can't do that here.`, `You don't see that here.`), another item's name, a stack (`2 * name`), any extra line (channel or market messages arriving inside a reply also count), and the rewarded-sacrifice message, which has never been captured.
+Anything else: unknown. Includes error texts (`You can't do that here.`, `You don't see that here.`, `You do not have that item.` seen for `drop` by name in fixture 12), another item's name, a stack (`2 * name`), any extra line (channel or market messages arriving inside a reply also count), and the rewarded-sacrifice message, which has never been captured.
 
 ### Files written by the actions (not game formats)
 
@@ -155,6 +157,11 @@ Anything else: unknown. Includes error texts (`You can't do that here.`, `You do
 ## Messages
 
 Seen but never parsed (the package never sends `unkeep`): `Keep status removed from Some Bellybutton lint.` (fixture 10).
+
+| Message | Function | Result |
+|---|---|---|
+| `The Foundation gives you 6 gold coins for a bright orange suit.` | `sacrificed` | god, gold, name (fixtures 12, 13) |
+| `Some Bellybutton lint crumbles into dust.` | `crumbled` | name (fixture 12) |
 
 Parser: `invclean.messages` (one function per message; `parse(line)` tries them all). A leading prompt is ignored. Acted on since Session 3 through `invclean.actions.judge` (above).
 
@@ -206,7 +213,8 @@ Parser: `invclean.invfilter` → `{ status = "ok"|"empty"|"error", rows, keyring
 - Pills (type 19), wands, staves, scrolls: not captured; their `invdetails` tags are unknown (they will land in `other`).
 - Containers inside containers: not seen. The scan reads only containers found at the top level.
 - Whether `(Invis)` / `(Magic)` prefixes appear in `inv` lists, and in what order.
-- A rewarded sacrifice message, `destroy`, and disposal of owned items: not captured. (`destroy` stays manual.)
+- `destroy` and disposal of owned items: not captured. (`destroy` stays manual.)
+- What the game sends after a crumble for the already-sent `sacrifice <id>` (probably an error such as "You don't see that here."; not captured). It arrives after the step is judged and is not checked; if it came later than `actionDelayMs` it would land in the next command's reply and stop the queue (safe).
 - The by-id `drop <id>` and `sacrifice <id>`, and the by-id sell refusal (see "Object ids"). `keep <id>` and `sell <id>` are confirmed (fixtures 10, 11).
 - What `sell <id>` replies outside a shop, and what `keep <id>` replies for an item already kept.
 - Whether a shop's "not interested" depends on the shop (item type it trades in) rather than the item: `refused.lua` currently remembers the id for every shop.

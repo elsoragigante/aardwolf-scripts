@@ -190,6 +190,10 @@ M.KEEP_NOTE = {
 --   keep      : "Keep status added to <name>."               -> ok
 --   drop      : "You drop <name>."                           -> ok
 --   sacrifice : "<god> is not impressed with <name>."        -> ok
+--               "<god> gives you N gold coins for <name>."   -> ok, gold (fixtures 12/13)
+--               "<name> crumbles into dust."                 -> ok, crumbled: the drop
+--                 destroyed it; this line arrives after "You drop" (fixture 12),
+--                 i.e. after the sacrifice was already sent
 function M.judge(cmdKind, item, lines)
   local hit, extra = nil, {}
   for _, raw in ipairs(lines or {}) do
@@ -204,7 +208,8 @@ function M.judge(cmdKind, item, lines)
           (cmdKind == "sell" and (m.kind == "sold" or m.kind == "notInterested"))
           or (cmdKind == "keep" and m.kind == "keep")
           or (cmdKind == "drop" and m.kind == "drop")
-          or (cmdKind == "sacrifice" and m.kind == "notImpressed"))
+          or (cmdKind == "sacrifice" and (m.kind == "notImpressed" or m.kind == "sacrificed"
+            or m.kind == "crumbled")))
         if expected and not hit then hit = m else extra[#extra + 1] = l end
       end
     end
@@ -215,7 +220,8 @@ function M.judge(cmdKind, item, lines)
   if hit.kind == "notInterested" then
     return { outcome = "refused", keeper = hit.keeper, message = hit }
   end
-  return { outcome = "ok", gold = hit.gold, keeper = hit.keeper, god = hit.god, message = hit }
+  return { outcome = "ok", gold = hit.gold, keeper = hit.keeper, god = hit.god, message = hit,
+    crumbled = hit.kind == "crumbled" or nil }
 end
 
 ---------------------------------------------------------------------------

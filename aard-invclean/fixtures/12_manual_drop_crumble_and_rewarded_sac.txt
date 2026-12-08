@@ -1,0 +1,33 @@
+drop lint
+You drop Some Bellybutton lint.
+Some Bellybutton lint crumbles into dust.
+
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+drop lint
+You do not have that item.
+
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+inv
+You are carrying:
+     a bright orange suit (13)
+     a bright orange suit (7)
+     a parts bag (19)
+     a rusted key (19)
+     (K) (Nolocate) Daily Blessing Campaign Reset Token (1)
+     (K) (Nolocate) Daily Blessing Reset Token (1)
+     (K) (Glow) (Hum) (!(Griffon's Blood)!) (1)
+     (K) Aylorian Academy canoe (1)
+( 2) (K) Master of Riddles (1)
+     (K) (Glow) (Hum) Vladia's Shopping Bag (1)
+( 2) (K) (Hum) Academy Black Lotus Potion (1)
+     (K) (Hum) Academy Refresh Potion (1)
+( 2) (K) (Hum) Academy Healing Potion (1)
+( 6) ** Items on Keyring **
+
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+drop suit
+You drop a bright orange suit.
+
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+sac suit
+The Foundation gives you 6 gold coins for a bright orange suit.

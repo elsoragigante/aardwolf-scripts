@@ -5,7 +5,7 @@ A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, s
 - Done (Session 1, 0.1.0): parsers for every captured format, a read-only scan (`invdata`, `keyring data`, `invdata <id>` per container) and the `invclean` report.
 - Done (Session 2, 0.2.0): `invclean deep` (`invdetails <id>` for unkept items that need it, cached), the rules file, `classify()`, and `invclean plan`, a dry run.
 - Done (Session 3, 0.3.0): the first mutating commands, by object id only (`sell/keep/drop/sacrifice <id>`): plan links, `invclean sell|dispose|confirm|cancel|keep <id>|log|refused`, revalidation, the executor that stops on any unexpected reply, the shop-refused list, `actions.log`.
-- 0.3.0 in Mudlet (fixtures 10, 11): plan links, a `[keep]` click and a `[sell]` click worked and verified. Remaining checklist steps (batch confirm/cancel, dispose, refusal, stop, log, uninstall) are in `docs/mudlet.md`.
+- 0.3.0 in Mudlet (fixtures 10, 11, 13): plan links, a `[keep]` click, a `[sell]` click and an `invclean dispose` / `confirm` batch all sent the right by-id commands. The dispose stopped on the then-unknown rewarded-sacrifice reply (the suit was gone); that reply is accepted now. Remaining checklist steps (batch confirm/cancel, dispose, refusal, stop, log, uninstall) are in `docs/mudlet.md`.
 
 ## Decisions from the user (keep them)
 - gearPolicy "sell" with nosell armor -> DISPOSE (nosell is checked before gear).
@@ -60,10 +60,10 @@ A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, s
 ### Earlier notes (still true)
 - `sell all` sells EVERYTHING unkept, including valuable unflagged items such as the user's bag (value 2000). Any future sell action must send explicit per-item or per-keyword commands, never a bare `sell all`, and must refuse to act on kept items.
 - Items inside bags are not known to be protected from `sell all` / `drop all`. Do not assume they are.
-- Sacrifice removed a worthless item even when the reply was "not impressed". A rewarded-sacrifice message has not been captured.
+- Sacrifice removed a worthless item even when the reply was "not impressed". The rewarded sacrifice reads `The Foundation gives you 6 gold coins for a bright orange suit.` (fixtures 12, 13) and is accepted since then. Some items crumble when dropped (`Some Bellybutton lint crumbles into dust.`, fixture 12): that line arrives after the sacrifice was already sent and counts as disposed.
 - `sell all` prints nothing for items it skips: verify any action by re-reading the inventory.
 - Type 10 "Trash" includes things the user wants (permits, passes, ID cards). Never treat a type as disposable by itself.
-- **Shop keyword collisions:** `sell all.<keyword>` can hit items in other categories ("shoes" matches several armor pieces; name rules are substrings too, which is why the template says "school bus", not "bus", which matches "a businesslike skirt"). Resolved in Session 3 by never sending keywords: object ids only (`help objectid`). `keep <id>` and `sell <id>` are confirmed to work and reply like the name forms (fixtures 10, 11); `drop <id>` / `sacrifice <id>` are still assumed.
+- **Shop keyword collisions:** `sell all.<keyword>` can hit items in other categories ("shoes" matches several armor pieces; name rules are substrings too, which is why the template says "school bus", not "bus", which matches "a businesslike skirt"). Resolved in Session 3 by never sending keywords: object ids only (`help objectid`). All four by-id commands are confirmed to work and reply like the name forms (fixtures 10, 11, 13).
 - **CONSUMABLE exists because the user's Academy potions are flagged `nosell`.** Never let a `nosell` flag alone push a consumable into DISPOSE: the consumable check comes before the nosell check, and tests (`test_classify.lua`, "HAZARD") hold it there.
 - The deep scan stops at the first timeout or reply-id mismatch, so a late reply can never be stored under the wrong item. The plan shows the rest as UNKNOWN.
 

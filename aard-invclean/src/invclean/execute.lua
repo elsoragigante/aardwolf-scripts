@@ -209,7 +209,7 @@ function Ex:outcome(w, j, why, stopStatus)
     return self:issue(job, "sacrifice", record)
   end
   if k == "sacrifice" then
-    record.status = "disposed"
+    record.status, record.gold, record.crumbled = "disposed", j.gold, j.crumbled
   elseif k == "keep" then
     record.status = "kept"
   elseif k == "sell" then
@@ -255,14 +255,22 @@ function M.summary(result)
   local out = {}
   local function add(s) out[#out + 1] = s end
   local sold, gold, refused, disposed, kept, skipped, unconfirmed = {}, 0, {}, {}, {}, {}, {}
+  local soldGold, disposedGold = 0, 0
   for _, r in ipairs(result.records) do
     local name = r.target and r.target.name or (r.item and r.item.name) or "?"
     local label = name .. " (id " .. idOf(r.target or r.item) .. ")"
     if r.status == "sold" then
       sold[#sold + 1] = label .. " for " .. tostring(r.gold) .. " gold"
       gold = gold + (tonumber(r.gold) or 0)
+      soldGold = soldGold + (tonumber(r.gold) or 0)
     elseif r.status == "refused" then refused[#refused + 1] = label .. ": " .. tostring(r.keeper) .. " is not interested"
-    elseif r.status == "disposed" then disposed[#disposed + 1] = label
+    elseif r.status == "disposed" then
+      local note = ""
+      if r.crumbled then note = ": crumbled into dust when dropped"
+      elseif r.gold then note = ": sacrificed for " .. tostring(r.gold) .. " gold" end
+      disposed[#disposed + 1] = label .. note
+      gold = gold + (tonumber(r.gold) or 0)
+      disposedGold = disposedGold + (tonumber(r.gold) or 0)
     elseif r.status == "kept" then kept[#kept + 1] = label
     elseif r.status == "skipped" then skipped[#skipped + 1] = label .. ": " .. tostring(r.reason)
     else
@@ -279,9 +287,9 @@ function M.summary(result)
     add(title)
     for _, s in ipairs(t) do add("  " .. s) end
   end
-  if #sold > 0 then list(string.format("Sold %d item%s for %d gold:", #sold, #sold == 1 and "" or "s", gold), sold) end
+  if #sold > 0 then list(string.format("Sold %d item%s for %d gold:", #sold, #sold == 1 and "" or "s", soldGold), sold) end
   list("Refused by the shop (next plan: DISPOSE, shop refused):", refused)
-  list("Dropped and sacrificed:", disposed)
+  list(disposedGold > 0 and ("Dropped and sacrificed (" .. disposedGold .. " gold):") or "Dropped and sacrificed:", disposed)
   list("Kept:", kept)
   list("Skipped (failed the check right before sending; nothing sent):", skipped)
   list("NOT CONFIRMED:", unconfirmed)

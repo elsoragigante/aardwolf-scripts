@@ -21,6 +21,8 @@ test needs one.
 | 08_boots_disposal.txt | `invdetails` of an unsellable item (`nosell`), `drop`, `sacrifice` ("not impressed") |
 | 09_boots_gone.txt | `look` and `inv filter unkept` afterwards: the sacrificed item is gone |
 | 10_keep_by_id_and_unkeep.txt | 0.3.0 in Mudlet: `invclean plan` with links, a `[keep]` click (the package sent `keep 4001790719`), `inv` with the `(K)`, then a manual `unkeep lint` ("Keep status removed from ...") |
+| 12_manual_drop_crumble_and_rewarded_sac.txt | By hand: `drop lint` ("You drop ..." then "Some Bellybutton lint crumbles into dust."), a second `drop lint` ("You do not have that item."), `inv`, `drop suit`, `sac suit` rewarded: "The Foundation gives you 6 gold coins for a bright orange suit." |
+| 13_dispose_by_id_rewarded.txt | 0.3.0: plan with a `disposeNames` rule, `invclean dispose`, confirm: `drop 4001805058` then `sacrifice 4001805058`, rewarded ("... gives you 3 gold coins for ..."), which 0.3.0 did not know yet, so it stopped and warned; `look` shows the suit gone |
 | 11_sell_by_id.txt | 0.3.0 at Xena's: `invclean plan`, a `[sell]` click (the package sent `sell 4001790719`): "You sell Some Bellybutton lint to Master Weaponsmith Xena for 50 gold." |
 
 ## Counts to test against
@@ -77,11 +79,12 @@ test needs one.
   - `<keeper> is not interested in <name>.` (a single `sell` of an unsellable item)
   - `You drop <name>.`
   - `<god> is not impressed with <name>.` The god's name varies per character ("The Foundation" here).
-    A rewarded sacrifice message has not been captured yet.
+    Rewarded: `<god> gives you N gold coins for <name>.` (fixtures 12, 13).
+  - `<name> crumbles into dust.` right after `You drop <name>.` for some items (fixture 12).
   - `sell all` prints nothing for items it skips (the training boots were silently left behind).
     The way to find leftovers is to re-read the inventory afterwards.
 - **Prompt lines** look like `[833/833hp 609/609mn 957/957mv 0qt 954tnl] > ` and the next
   output can start on the same line after the `> `.
-- **By id (fixtures 10, 11):** `keep <id>` and `sell <id>` reply exactly like the name forms; the reply can start on the previous prompt's line.
-- **Not covered:** pills, wands/staves/scrolls, `eqcheck` output, a rewarded sacrifice,
+- **By id (fixtures 10, 11, 13):** `keep <id>`, `sell <id>`, `drop <id>` and `sacrifice <id>` reply exactly like the name forms; the reply can start on the previous prompt's line.
+- **Not covered:** pills, wands/staves/scrolls, `eqcheck` output,
   `destroy`, owned-item disposal, items inside bags other than the Academy ones.
