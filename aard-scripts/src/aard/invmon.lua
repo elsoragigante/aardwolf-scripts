@@ -18,6 +18,8 @@
 --                         onRefresh = function(reason) end, log = aard.log }
 --   p:apply(ev [, { replay = true }])   -> note (string) describing what happened
 --   p.events                             last events (newest last)
+--   p.pending                            id -> { kind = "row"|"confirm" }: the other
+--                                        half of an add is awaited
 --   p.applied                            number of tags applied
 local util = require("aard.util")
 local itemdata = require("aard.itemdata")
@@ -131,22 +133,46 @@ function P:unknown(id, loc, what)
 end
 
 function P:cancelPending(id)
-  local h = self.pending[id]
-  if h == nil then return end
+  local pe = self.pending[id]
+  if pe == nil then return nil end
   self.pending[id] = nil
-  if self.cancelTimerFn and h ~= true then pcall(self.cancelTimerFn, h) end
+  if self.cancelTimerFn and pe.h ~= nil then pcall(self.cancelTimerFn, pe.h) end
+  return pe.kind
 end
 
--- Action 4/10: the row should come as {invitem}. Wait for it.
-function P:expectRow(id, vaultCopy)
+-- Wait `invitemWaitSec` for the other half of an "added" pair; when it does
+-- not come, the item is marked dirty and a refresh is requested.
+function P:waitFor(id, kind, what)
   local m = self.model
-  local it = m:get(id)
   local wait = tonumber(self.config.invitemWaitSec) or 2
-  -- The {invitem} may already have come (tag order varies).
-  if it and not it.dirty and it.source == "invitem" and self.clock() - (it.updatedAt or 0) <= wait then
-    m:move(id, {})
-    return "row already received"
+  local entry = { kind = kind }
+  local function giveUp()
+    if self.pending[id] ~= entry then return end
+    self.pending[id] = nil
+    if m:get(id) then
+      m:markDirty(id)
+      self:requestRefresh(what .. " for " .. util.idString(id))
+      self:note("warn", what .. " for " .. util.idString(id) .. ": marked dirty")
+    end
   end
+  self.pending[id] = entry
+  if self.timer and wait > 0 then
+    entry.h = self.timer(wait, giveUp)
+  else
+    giveUp()
+  end
+end
+
+-- Action 4/10 ("added"). Real loot (fixtures/invmon_02_loot_pickup.txt):
+-- {invitem}<row> comes FIRST, then {invmon}4 confirms it. The other order
+-- is handled too: the row is then awaited.
+function P:added(id, vaultCopy)
+  local m = self.model
+  if self:cancelPending(id) == "confirm" and m:get(id) then
+    m:move(id, {})
+    return "confirmed (row already received)"
+  end
+  local it = m:get(id)
   if it then
     m:move(id, {})
   elseif vaultCopy then
@@ -159,21 +185,7 @@ function P:expectRow(id, vaultCopy)
   else
     m:stub(id, {})
   end
-  self:cancelPending(id)
-  local function giveUp()
-    self.pending[id] = nil
-    local cur = m:get(id)
-    if cur and not (cur.source == "invitem" and not cur.dirty) then
-      m:markDirty(id)
-      self:requestRefresh("no {invitem} row for " .. util.idString(id))
-      self:note("warn", "no {invitem} row arrived for " .. util.idString(id) .. ": marked dirty")
-    end
-  end
-  if self.timer and wait > 0 then
-    self.pending[id] = self.timer(wait, giveUp) or true
-  else
-    giveUp()
-  end
+  self:waitFor(id, "row", "no {invitem} row")
   return "waiting for {invitem}"
 end
 
@@ -202,8 +214,17 @@ function P:applyRaw(ev, opts)
     return "malformed: model marked uncertain"
   end
   if ev.kind == "invitem" then
-    self:cancelPending(ev.row.id)
+    local id = ev.row.id
+    local known = m:get(id) ~= nil
+    local waited = self:cancelPending(id)
     local r = m:upsertRow(ev.row, "invitem", nil)
+    if waited == "row" then return "row " .. r .. " (confirms the add)" end
+    -- A row for an id we did not have: an add, to be confirmed by
+    -- {invmon}4/10. A row for a known id is an update (keep/unkeep).
+    if not known and not opts.replay then
+      self:waitFor(id, "confirm", "no {invmon} add confirming the {invitem} row")
+      return "row added, waiting for {invmon}4"
+    end
     return "row " .. r
   end
   local a, id = ev.action, ev.id
@@ -227,7 +248,7 @@ function P:applyRaw(ev, opts)
       m:move(id, {})
       return "top level (replay)"
     end
-    return self:expectRow(id, a == 10 and m.vault[id] or nil)
+    return self:added(id, a == 10 and m.vault[id] or nil)
   elseif a == 5 then
     if not it then return self:unknown(id, {}, "get from container") end
     m:move(id, {})

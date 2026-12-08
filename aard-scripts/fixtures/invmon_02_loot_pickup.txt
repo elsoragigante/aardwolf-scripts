@@ -1,0 +1,13 @@
+A lizardman hunter is DEAD!!
+You receive 14 experience points.
+You receive 14 bonus experience points courtesy of Aardwolf supporters - see 'help donate'.
+You receive 14 bonus experience points from your daily blessing.
+You have 50 daily blessing bonus experience kills remaining.
+You get 7 gold coins from the earth covered corpse of a lizardman hunter.
+{invitem}4002503233,,Jagged Bone Spear,23,5,0,-1,-1
+{invmon}4,4002503233,-1,-1
+{invitem}4002503232,,Fish Bone Belt,23,7,0,-1,-1
+{invmon}4,4002503232,-1,-1
+You get Jagged Bone Spear from the earth covered corpse of a lizardman hunter.
+You get Fish Bone Belt from the earth covered corpse of a lizardman hunter.
+The Foundation gives you 13 gold coins for the earth covered corpse of a lizardman hunter.

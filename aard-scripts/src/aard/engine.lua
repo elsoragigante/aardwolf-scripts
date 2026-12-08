@@ -133,9 +133,18 @@ function E:feed(line)
   end
   local consumed, hide = false, false
   local reply
+  -- Just after our own toggle reply: its blank line and bare prompt go too.
+  if self.toggleTail then
+    if #evs == 0 and util.trim(body) == "" and not self.log.debug then
+      if hasPrompt then self.toggleTail = false end
+      return { action = "delete", texts = {} }
+    end
+    self.toggleTail = false
+  end
   if #evs == 0 then
     if self.scanner:wantsLines() then consumed, hide = self.scanner:feed(line) end
     if not consumed then reply = self.toggle:feedText(body) end
+    if reply == "ours" and not hasPrompt then self.toggleTail = true end
   end
   local d = screen.decide(line, {
     consumed = consumed, hide = hide, tags = tags, ownReply = reply == "ours",
