@@ -67,7 +67,8 @@ function M.apiResult()
   return { ok = true, upgrades = {}, emptySlot = empty, unchecked = f.unchecked, warnings = {}, time = 1765000000 }
 end
 
-function M.stubApi(mode)
+-- result: optional table returned instead of M.apiResult() (mode "ok").
+function M.stubApi(mode, result)
   mode = mode or "ok"
   local api = { version = mode == "v2" and 2 or 1, calls = 0, busy = false }
   function api.isBusy() return api.busy end
@@ -84,7 +85,7 @@ function M.stubApi(mode)
       return true
     end
     if mode == "never" then return true end
-    cb(M.apiResult())
+    cb(result or M.apiResult())
     return true
   end
   return api

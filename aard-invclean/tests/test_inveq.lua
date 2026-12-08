@@ -576,3 +576,43 @@ T.test("isolation: invclean ignores inveq's tags and replies (idle and while wai
   fm:run()
   c.truthy(IW.has(fm, "GEAR - inveq upgrade / empty-slot candidates (3)"), "the plan still works")
 end)
+
+-- aard-inveq 0.5.1: while a shield is worn it skips the `second` slot
+-- (dual wield would remove the shield). The swords are then no longer in
+-- emptySlot, and invclean must treat them as ordinary gear.
+local function skippedResult()
+  local r = IW.apiResult()
+  r.emptySlot = {}
+  r.skipped = { { slot = "second", reason = "shield" } }
+  return r
+end
+
+T.test("inveq skipped the slot: the swords are ordinary GEAR and clean offers them", function(c)
+  local i = gear.convert(skippedResult())
+  c.eq(i.available, true)
+  c.eq(i.count, 0)
+  local s = IW.scan()
+  local ctx = IW.ctx({ candidates = i.byId })
+  for _, id in ipairs(SWORDS) do
+    local row = FD.row(s.inventory, id)
+    c.eq(actions.verdict(row, ctx.lookup(row), ctx).category, "GEAR", tostring(id))
+  end
+  local fm, world = IW.fresh("skipped", { api = IW.stubApi("ok", skippedResult()) })
+  fm:input("invclean plan")
+  fm:run()
+  c.truthy(IW.has(fm, "GEAR - inveq upgrade / empty-slot candidates (0)\n  inveq could not check: above\n"
+    .. "GEAR (compare with eqcheck first) (18)\n"), IW.out(fm))
+  c.truthy(IW.has(fm, "  a long sword  wield  lvl 8  score 24 [keep] [mark for disposal]\n"))
+  fm:input("invclean clean")
+  fm:run()
+  c.truthy(IW.has(fm, "    a long sword  lvl 8  id 4002259091  score 24  list value 24\n"), "offered")
+  c.eq(IW.has(fm, "Excluded (inveq says"), false)
+  fm:input("invclean confirm")
+  fm:run()
+  local sold = {}
+  for _, cmd in ipairs(IW.mutating(fm)) do sold[cmd] = true end
+  for _, id in ipairs(SWORDS) do
+    c.eq(sold["sell " .. string.format("%.0f", id)], true, "sold " .. id)
+    c.eq(world.has(id), false)
+  end
+end)

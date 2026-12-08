@@ -126,6 +126,13 @@ Do these in order with your real inventory and stop at the first surprise; `invc
 5. **Clean in a shop with a candidate.** At a shop with at least one candidate carried, `invclean clean`, `[confirm]`: everything else is sold, the candidate is still in `inv` afterwards, `verified`.
 6. **Error console** clean in every step. Uninstall and reinstall both packages.
 
+### aard-inveq 0.5.1: the shield and the second slot (not yet run in Mudlet)
+
+1. Uninstall aard-inveq, build and install 0.5.1 (aard-invclean stays 0.5.0).
+2. With your shield worn and `second` empty, `eqcheck` shows under Empty slots `second: skipped (a shield is worn; dual wield would remove it)` instead of the weapon list (e.g. the Trusty Aylorian Sword).
+3. `invclean plan` lists that sword under GEAR, not in the inveq candidate section; `invclean clean` offers it (`[cancel]` unless you want it sold).
+4. Remove the shield: `eqcheck` lists the sword for `second` again, and `invclean plan` shows it as a candidate. Wear the shield again.
+
 ## Still not verified
 
 - 0.5.0: everything in the checklist above; two packages' `"^"` triggers together in one profile; how the console looks while inveq scans for invclean (it hides its captured lines as during eqcheck).
