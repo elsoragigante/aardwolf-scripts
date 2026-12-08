@@ -1,6 +1,11 @@
--- Session A may send ONLY: invdata, invdata <digits id>, eqdata,
--- keyring data, invmon. These tests fail if anything else is ever sent, and
--- the source check fails if a new send( path appears.
+-- aard-scripts may send ONLY these read-only forms: invdata, invdata
+-- <digits id>, eqdata, keyring data, invmon (Session A), wearable, compare
+-- <slot> wearable, invdetails <digits id> (Session B: exactly what
+-- aard-inveq sent for eqcheck / eqcheck deep), plus ONE mutating form, the
+-- [wear] link's `wear <digits>` / `wear <digits> <slot>`, only through
+-- aard.eq.wearClick (after a verify and its checks; tests in
+-- test_eq_wear.lua). These tests fail if anything else is ever sent, and the
+-- source check fails if a new send( path appears.
 local T = require("testlib")
 local util = require("aard.util")
 local sender = require("aard.sender")
@@ -13,20 +18,48 @@ local world = require("world")
 local function isAllowed(cmd)
   return cmd == "invdata" or cmd == "eqdata" or cmd == "keyring data" or cmd == "invmon"
     or string.find(cmd, "^invdata %d+$") ~= nil
+    or cmd == "wearable" or string.find(cmd, "^compare %l[%l%d]* wearable$") ~= nil
+    or string.find(cmd, "^invdetails %d+$") ~= nil
 end
 
-T.test("the allowlist is exactly the five forms", function(c)
-  c.eq(sender.ALLOWED, { "^invdata$", "^invdata %d+$", "^eqdata$", "^keyring data$", "^invmon$" })
-  for _, cmd in ipairs({ "invdata", "invdata 3887193971", "eqdata", "keyring data", "invmon" }) do
+local HOSTILE = { "sell all", "sell 1", "keep 1", "unkeep 1", "drop 1", "sacrifice 1", "destroy 1",
+  "put 1 2", "get 1 2", "give 1 bob", "remove shield", "remove 1", "quaff 1", "eat 1", "invmon on",
+  "invmon off", "invdata x", "invdata -1", "invdata 1 2", "invdata 1;sell all", "invdata 1\nsell all",
+  " invdata", "invdata ", "eqdata ", "INVDATA", "keyring", "keyring list", "keyring get 1",
+  "", 42, nil, "quit", "compare head", "compare 4000257236", "compare head wearable;drop all",
+  "compare head wearable containers", "compare Head wearable", "compare set all", "wearable x",
+  "invdetails", "invdetails x", "invdetails 1 2", "invdetails 1;sell all", "wear", "wear all",
+  "wear x", "wear 1;drop 1", "wear 1 Head", "wear 1 2", "wear 1 neck1 x", "wear 1\nsell all", " wear 1",
+  "wield 1", "hold 1" }
+
+T.test("the allowlist is exactly the read-only forms; wear is separate", function(c)
+  c.eq(sender.ALLOWED, { "^invdata$", "^invdata %d+$", "^eqdata$", "^keyring data$", "^invmon$",
+    "^wearable$", "^compare %l[%l%d]* wearable$", "^invdetails %d+$" })
+  c.eq(sender.WEAR, { "^wear %d+$", "^wear %d+ %l[%l%d]*$" })
+  for _, cmd in ipairs({ "invdata", "invdata 3887193971", "eqdata", "keyring data", "invmon", "wearable",
+    "compare head wearable", "compare neck1 wearable", "invdetails 4000257235" }) do
     c.eq(sender.isAllowed(cmd), true, cmd)
+    c.eq(sender.isWear(cmd), false, cmd)
   end
-  for _, cmd in ipairs({ "sell all", "sell 1", "keep 1", "unkeep 1", "drop 1", "sacrifice 1", "destroy 1",
-    "put 1 2", "get 1 2", "give 1 bob", "wear 1", "remove shield", "quaff 1", "eat 1", "invmon on",
-    "invmon off", "invdata x", "invdata -1", "invdata 1 2", "invdata 1;sell all", "invdata 1\nsell all",
-    " invdata", "invdata ", "eqdata ", "INVDATA", "keyring", "keyring list", "keyring get 1",
-    "invdetails 1", "", 42, nil, "quit" }) do
+  for _, cmd in ipairs({ "wear 4000199195", "wear 4000199195 neck2" }) do
+    c.eq(sender.isAllowed(cmd), false, "a read never: " .. cmd)
+    c.eq(sender.isWear(cmd), true, cmd)
+  end
+  for i = 1, #HOSTILE + 2 do
+    local cmd = HOSTILE[i]
     c.eq(sender.isAllowed(cmd), false, tostring(cmd))
+    c.eq(sender.isWear(cmd), false, tostring(cmd))
   end
+  c.eq(sender.compareCommand("head"), "compare head wearable")
+  c.eq(sender.compareCommand("Head"), nil)
+  c.eq(sender.compareCommand("head;drop"), nil)
+  c.eq(sender.invdetailsCommand(4000257235), "invdetails 4000257235")
+  c.eq(sender.invdetailsCommand(-1), nil)
+  c.eq(sender.invdetailsCommand("1"), nil)
+  c.eq(sender.wearCommand(4000199195), "wear 4000199195")
+  c.eq(sender.wearCommand(4000199195, "neck2"), "wear 4000199195 neck2")
+  c.eq(sender.wearCommand(4000199195, "neck2;drop"), nil)
+  c.eq(sender.wearCommand(1.5), nil)
   c.eq(sender.containerCommand(3887193971), "invdata 3887193971")
   c.eq(sender.containerCommand(-1), nil)
   c.eq(sender.containerCommand(1.5), nil)
@@ -39,16 +72,27 @@ T.test("the glue's gate: any other string never reaches send()", function(c)
   local fm = fakemudlet.new{ home = home, responses = {} }
   fm:load(packager.script(T.root, "test"))
   local gate = fm.env.aard.gateSend
-  local hostile = { "sell all", "drop 1", "put 1 2", "keep 1", "invmon on", "invdata; sell all",
-    "invdata 1\nsell all", "", "quit", "wear 1" }
-  for _, cmd in ipairs(hostile) do c.eq(gate(cmd), false, cmd) end
+  local n = 0
+  for i = 1, #HOSTILE + 2 do
+    c.eq(gate(HOSTILE[i]), false, tostring(HOSTILE[i]))
+    c.eq(gate(HOSTILE[i], "wear"), false, "wear purpose: " .. tostring(HOSTILE[i]))
+    n = n + 2
+  end
+  -- The wear form never passes without the purpose; reads never with it.
+  c.eq(gate("wear 1"), false)
+  c.eq(gate("invdata", "wear"), false)
   c.eq(fm.sent, {})
-  c.eq(#fm.env.aard.refusedSends, #hostile)
+  c.truthy(#fm.env.aard.refusedSends >= n - 4, "each refusal recorded (nil entries leave holes)")
   c.eq(fm.env.aard.engine.scanner.send, gate, "the scanner sends through the gate")
   c.eq(fm.env.aard.engine.toggle.send, gate, "the toggle sends through the gate")
   -- The scanner refuses invmon and anything else before the gate.
   c.eq(fm.env.aard.engine.scanner:sendSafe("invmon"), false)
   c.eq(fm.env.aard.engine.scanner:sendSafe("sell all"), false)
+  -- The eq scanner sends only wearable / compare / invdetails.
+  local eqs = fm.env.aard.eq.scanner
+  for _, cmd in ipairs({ "invmon", "invdata", "eqdata", "wear 1", "sell all", "compare head" }) do
+    c.eq(eqs:sendSafe(cmd), false, cmd)
+  end
   c.eq(fm.sent, {})
 end)
 
@@ -67,12 +111,27 @@ T.test("every command, every fixture replayed, hostile reply text: only the five
   fm:load(packager.script(T.root, "test"))
   fm:line(world.PROMPT)
   fm:run()
+  local EW = require("eqworld")
+  for k, v in pairs(EW.responses()) do
+    if k ~= "invdata" and k ~= "eqdata" and k ~= "keyring data" and k ~= "invdata 3887193971" then
+      responses[k] = "drop all\nwear 1\n" .. v
+    end
+  end
+  responses["invdetails 4000257235"] = "{invdetails}\n{invheader}4000257235|24|Armor|24|5|above|||||||||7\n{/invdetails}\n" .. world.PROMPT
   for _, cmd in ipairs({ "aard", "aard help", "aard status", "aard scan", "aard verify", "aard invmon off",
     "aard invmon on", "aard invmon status", "aard events", "aard stop", "aard debug on", "aard scan",
-    "aard stop", "aard debug off", "aard sell all", "aard drop 1", "aard put 1 2", "aard verify" }) do
+    "aard stop", "aard debug off", "aard sell all", "aard drop 1", "aard put 1 2", "aard verify",
+    "eqcheck", "eqcheck", "eqcheck fresh", "eqcheck deep", "eqcheck sell all", "inveq scan",
+    "inveq scan refresh", "inveq stop", "inveq level", "inveq record wearable", "inveq record drop all",
+    "aard record sell all", "aard record keep 1", "aard level", "inveq help", "inveq debug on",
+    "inveq debug off", "eqcheck" }) do
     fm:input(cmd)
     fm:run()
   end
+  -- Clicking links that do not exist, or stale ones, sends nothing mutating.
+  fm.env.aard.eqWear(1)
+  fm.env.aard.eqWear(99)
+  fm:run()
   for _, name in ipairs({ "invmon_01_put_get_keep_wear.txt", "invmon_02_loot_pickup.txt",
     "container_01_keep_survives_put_get.txt" }) do
     for _, l in ipairs(util.toLines(T.fixture(name))) do fm:line(l) end
@@ -91,6 +150,9 @@ T.test("every command, every fixture replayed, hostile reply text: only the five
   fm:run()
   c.truthy(#fm.sent > 10, "plenty was sent")
   for _, cmd in ipairs(fm.sent) do c.truthy(isAllowed(cmd), "unexpected command sent: " .. tostring(cmd)) end
+  local kinds = {}
+  for _, cmd in ipairs(fm.sent) do kinds[string.match(cmd, "^%S+")] = true end
+  c.truthy(kinds.compare and kinds.wearable and kinds.invdetails, "eqcheck's reads were exercised")
 end)
 
 -- Source check ---------------------------------------------------------------
@@ -113,13 +175,26 @@ T.test("source: one send() in the glue, inside the guarded gate", function(c)
   c.eq(count(main, "sendAll"), 0)
   c.eq(count(main, "sendGMCP"), 0)
   c.eq(count(main, "sendTelnet"), 0)
-  local gate = body(src("mudlet/main.lua"), "local function gateSend(cmd)")
-  c.truthy(string.find(gate, "if not sender.isAllowed(cmd) then", 1, true), "the gate checks the allowlist")
+  local gate = body(src("mudlet/main.lua"), "local function gateSend(cmd, purpose)")
+  c.truthy(string.find(gate, 'if purpose == "wear" then ok = sender.isWear(cmd) else ok = sender.isAllowed(cmd) end', 1, true),
+    "the gate checks the allowlist; wear only with its purpose")
+  c.truthy(string.find(gate, "if not ok then", 1, true), "refuses")
   c.truthy(string.find(gate, "send(cmd, false)", 1, true), "the send is inside the gate")
+  -- The purpose "wear" is passed in exactly one place: aard.eq.wearClick.
+  c.eq(count(main, '"wear"%)'), 0, "the glue never passes the wear purpose")
+  local eqsrc = code(src("src/aard/eq.lua"))
+  c.eq(count(eqsrc, '"wear"%)'), 1, "eq.lua passes it once")
+  local click = body(src("src/aard/eq.lua"), "function Q:wearClick(n, done)")
+  c.truthy(string.find(click, "self.engine:verify(function(rep)", 1, true), "verify first")
+  c.truthy(string.find(click, "local why = self:wearRefusal(l)", 1, true), "then the checks")
+  c.truthy(string.find(click, 'self.send(l.cmd, "wear")', 1, true), "then the send")
+  -- Links only run aard.eqWear(n), never send().
+  c.truthy(string.find(main, 'string.format("if aard and aard.eqWear then aard.eqWear(%d) end", sg.linkId)', 1, true),
+    "echoLink runs the guarded click")
 end)
 
 T.test("source: pure modules call the injected send in exactly two guarded places", function(c)
-  local expected = { scan = 1, toggle = 1 }
+  local expected = { scan = 1, toggle = 1, eq_scan = 1, eq = 3 }
   for _, name in ipairs(packager.moduleNames(T.root)) do
     local text = code(src("src/aard/" .. name .. ".lua"))
     c.eq(count(text, "[%.:]send%(") + count(text, "[^%w_%.:]send%("), expected[name] or 0, name)
@@ -127,6 +202,10 @@ T.test("source: pure modules call the injected send in exactly two guarded place
   end
   local scanSend = body(src("src/aard/scan.lua"), "function Scanner:sendSafe(cmd)")
   c.truthy(string.find(scanSend, "if not sender.isAllowed(cmd) or cmd == \"invmon\" then", 1, true), "scan guard")
+  local es = body(src("src/aard/eq_scan.lua"), "function Scanner:sendSafe(cmd)")
+  c.truthy(string.find(es, "if not M.isEqRead(cmd) then", 1, true), "eq scan guard")
+  local rec = body(src("src/aard/eq.lua"), "function Q:record(command)")
+  c.truthy(string.find(rec, 'if not sender.isAllowed(command) or command == "invmon" then', 1, true), "record guard")
   local tg = code(src("src/aard/toggle.lua"))
   c.truthy(string.find(tg, 'self.send("invmon")', 1, true), "the toggle sends only the literal invmon")
 end)
@@ -138,6 +217,14 @@ T.test("source: no mutating command text anywhere", function(c)
   for _, name in ipairs(packager.moduleNames(T.root)) do files[#files + 1] = "src/aard/" .. name .. ".lua" end
   for _, path in ipairs(files) do
     local text = code(src(path))
+    if path == "src/aard/sender.lua" then
+      -- The one place command text is built: each builder once.
+      c.eq(count(text, '"compare "'), 1, "sender: compare")
+      c.eq(count(text, '"invdetails "'), 1, "sender: invdetails")
+      c.eq(count(text, '"wear "'), 1, "sender: wear")
+      c.eq(count(text, '"invdata "'), 1, "sender: invdata")
+      text = string.gsub(text, '"compare "', ""):gsub('"invdetails "', ""):gsub('"wear "', "")
+    end
     for _, word in ipairs({ "sell", "keep", "unkeep", "drop", "sacrifice", "sac", "destroy", "get", "put",
       "give", "wear", "remove", "quaff", "eat", "junk", "confirm", "invdetails" }) do
       -- A command being built: the word then a space and a closing quote

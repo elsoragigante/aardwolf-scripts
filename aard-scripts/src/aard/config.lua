@@ -37,27 +37,105 @@ M.SPECS = {
   timerToleranceSec = { default = 120, type = "number", min = 0, max = 86400 },
   -- drift.log is rotated to drift.log.1 above this many bytes.
   driftLogMaxBytes = { default = 200000, type = "number", min = 10000, max = 10000000 },
+
+  -- eqcheck (Session B) ---------------------------------------------------
+  -- The model counts as freshly read (no refresh before eqcheck) for this
+  -- many seconds after invdata + eqdata were applied, even without events.
+  eqFreshSec = { default = 10, type = "number", min = 0, max = 3600 },
+  -- A finished analysis is reused (no compare sent) while the gear is
+  -- unchanged and it is at most this old.
+  eqAnalysisMaxAgeSec = { default = 600, type = "number", min = 0, max = 86400 },
+
+  -- aard-inveq 0.5.1's settings, same names and meaning (imported once from
+  -- <profile>/aard-inveq-data/config.lua). timeout, sendDelay and
+  -- promptPattern above are shared with it.
+  -- Slot keywords never compared, even when something is worn there.
+  ignore = { default = { "sleeping" }, type = "table", list = "string" },
+  -- Recorder (aard record): stop after this many idle seconds once output
+  -- started, or after recordMax seconds in total.
+  recordIdle = { default = 2, type = "number", min = 0.25, max = 60 },
+  recordMax = { default = 20, type = "number", min = 1, max = 300 },
+  -- An upgrade must beat the worn item's score by at least this much.
+  minDiff = { default = 1, type = "number", min = -100000, max = 100000 },
+  -- At most this many upgrades per slot, best gain first.
+  maxPerSlot = { default = 3, type = "number", min = 1, max = 100 },
+  -- At most this many suggestions per group of empty slots, best first.
+  maxEmpty = { default = 3, type = "number", min = 1, max = 100 },
+  -- Empty slots the analysis never reports.
+  ignoreSlots = { default = { "sleeping" }, type = "table", list = "string" },
+  -- Empty slots never suggested and never listed, e.g. { "second" }.
+  ignoreEmptySlots = { default = {}, type = "table", list = "string",
+    listText = "a list of slot names (strings)" },
+  -- Guardians: a shield does not block the empty second slot.
+  secondNeedsNoShield = { default = false, type = "boolean" },
+  -- eqcheck deep: invdata item types looked up with invdetails.
+  deepTypes = { default = { 1, 3, 4, 5, 6, 7 }, type = "table", list = "number" },
+  -- Character level when GMCP gives none (nil: not filtered).
+  characterLevel = { default = nil, type = "number", min = 1, max = 1000 },
+  -- Clickable [wear] links on upgrades (off by default).
+  links = { default = false, type = "boolean" },
+  -- The level-up reminder.
+  levelHint = { default = true, type = "boolean" },
 }
+
+-- The keys aard-inveq's config.lua could set (imported once, see
+-- M.importInveq).
+M.INVEQ_KEYS = { "timeout", "sendDelay", "ignore", "promptPattern", "recordIdle", "recordMax",
+  "minDiff", "maxPerSlot", "maxEmpty", "ignoreSlots", "deepTypes", "characterLevel", "links",
+  "levelHint", "ignoreEmptySlots", "secondNeedsNoShield" }
 
 M.packageName = "aard-scripts"
 
 -- A fresh table of defaults.
+local function copyDefault(v)
+  if type(v) ~= "table" then return v end
+  local t = {}
+  for i, x in ipairs(v) do t[i] = x end
+  return t
+end
+
 function M.defaults()
   local cfg = {}
-  for k, spec in pairs(M.SPECS) do cfg[k] = spec.default end
+  for k, spec in pairs(M.SPECS) do cfg[k] = copyDefault(spec.default) end
   cfg.packageName = M.packageName
   return cfg
 end
 
+local function show(v)
+  if type(v) == "table" then
+    local parts = {}
+    for i, x in ipairs(v) do parts[i] = type(x) == "string" and string.format("%q", x) or tostring(x) end
+    if #parts == 0 then return "{}" end
+    return "{ " .. table.concat(parts, ", ") .. " }"
+  end
+  return tostring(v)
+end
+M.show = show
+
 local function checkValue(k, v, spec)
   if type(v) ~= spec.type then
     return string.format("setting '%s' must be a %s, got %s; using the default %s",
-      k, spec.type, type(v), tostring(spec.default))
+      k, spec.type, type(v), show(spec.default))
+  end
+  if spec.type == "table" and spec.list then
+    local n = 0
+    for key in pairs(v) do
+      if type(key) ~= "number" or key < 1 or key ~= math.floor(key) then n = -1 break end
+      n = n + 1
+    end
+    local ok = n == #v
+    if ok then
+      for _, x in ipairs(v) do if type(x) ~= spec.list then ok = false end end
+    end
+    if not ok then
+      return string.format("setting '%s' must be %s; using the default", k,
+        spec.listText or ("a list of " .. spec.list .. "s"))
+    end
   end
   if spec.type == "number" then
     if v ~= v or (spec.min and v < spec.min) or (spec.max and v > spec.max) then
       return string.format("setting '%s' = %s is out of range %s..%s; using the default %s",
-        k, tostring(v), tostring(spec.min), tostring(spec.max), tostring(spec.default))
+        k, tostring(v), tostring(spec.min), tostring(spec.max), show(spec.default))
     end
   end
   if k == "promptPattern" then
@@ -68,6 +146,7 @@ local function checkValue(k, v, spec)
   end
   return nil
 end
+M.checkValue = checkValue
 
 -- Copy valid known keys of `overrides` into `cfg`. Returns warnings.
 function M.apply(cfg, overrides)
@@ -87,7 +166,7 @@ function M.apply(cfg, overrides)
       local bad = checkValue(k, v, spec)
       if bad then
         warnings[#warnings + 1] = bad
-        cfg[k] = spec.default
+        cfg[k] = copyDefault(spec.default)
       else
         cfg[k] = v
       end
@@ -113,15 +192,113 @@ function M.readOverrideFile(path)
   return env
 end
 
--- Defaults + the file at `path`. Returns cfg, warnings, loaded(bool).
-function M.load(path)
+-- A value as Lua source (numbers, strings, booleans, lists of them).
+local function serialize(v)
+  if type(v) == "string" then return string.format("%q", v) end
+  if type(v) == "number" then return string.format("%.17g", v) end
+  if type(v) == "table" then
+    local parts = {}
+    for i, x in ipairs(v) do parts[i] = serialize(x) end
+    return "{ " .. table.concat(parts, ", ") .. " }"
+  end
+  return tostring(v)
+end
+
+-- The import store's text.
+function M.storeText(imported, from)
+  local keys = {}
+  for k in pairs(imported) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local out = { "-- Imported once by aard-scripts from " .. tostring(from) .. ".",
+    "-- aard-scripts-data/config.lua overrides these. Delete this file to import again.",
+    "return {" }
+  for _, k in ipairs(keys) do out[#out + 1] = "  " .. k .. " = " .. serialize(imported[k]) .. "," end
+  out[#out + 1] = "}"
+  return table.concat(out, "\n") .. "\n"
+end
+
+local function writeText(path, text)
+  local f, err = io.open(path, "w")
+  if not f then return false, err end
+  f:write(text)
+  f:close()
+  return true
+end
+
+-- One-time import of aard-inveq's settings. Keys of M.INVEQ_KEYS that the
+-- new config does not set and the old file defines are adopted (validated
+-- like any setting) and written to `storePath`; from then on the store is
+-- read instead (the old file is never read again, and never written).
+-- Returns imported (table), messages (lines), warnings.
+function M.importInveq(newOverrides, oldPath, storePath, write)
+  write = write or writeText
+  local messages, warnings = {}, {}
+  local stored, serr = M.readOverrideFile(storePath)
+  if stored then
+    local imported = {}
+    for _, k in ipairs(M.INVEQ_KEYS) do
+      if stored[k] ~= nil then imported[k] = stored[k] end
+    end
+    return imported, messages, warnings
+  end
+  if serr then
+    warnings[#warnings + 1] = "the aard-inveq import file did not load (" .. tostring(serr) .. "); ignored"
+    return {}, messages, warnings
+  end
+  local old, oerr = M.readOverrideFile(oldPath)
+  if not old then
+    if oerr then
+      warnings[#warnings + 1] = "aard-inveq's config.lua did not load (" .. tostring(oerr) .. "); nothing imported"
+    end
+    return {}, messages, warnings
+  end
+  local imported, names = {}, {}
+  for _, k in ipairs(M.INVEQ_KEYS) do
+    local v = old[k]
+    if v ~= nil and (type(newOverrides) ~= "table" or newOverrides[k] == nil) then
+      local bad = checkValue(k, v, M.SPECS[k])
+      if bad then
+        warnings[#warnings + 1] = "aard-inveq " .. bad
+      else
+        imported[k] = v
+        names[#names + 1] = k
+      end
+    end
+  end
+  local ok, werr = write(storePath, M.storeText(imported, oldPath))
+  if not ok then
+    warnings[#warnings + 1] = "could not save the imported aard-inveq settings (" .. tostring(werr) .. ")"
+  end
+  if #names > 0 then
+    messages[#messages + 1] = "imported from aard-inveq-data/config.lua: " .. table.concat(names, ", ")
+      .. " (kept in aard-scripts-data/inveq-import.lua; the old file is unchanged)"
+  end
+  return imported, messages, warnings
+end
+
+-- Defaults + the file at `path`. Returns cfg, warnings, loaded(bool),
+-- messages. opts.inveqConfig / opts.importStore: the one-time import of
+-- aard-inveq's settings (M.importInveq), applied under the new file.
+function M.load(path, opts)
+  opts = opts or {}
   local cfg = M.defaults()
   local overrides, err = M.readOverrideFile(path)
-  if overrides then
-    return cfg, M.apply(cfg, overrides), true
+  local warnings, messages = {}, {}
+  if opts.inveqConfig and opts.importStore then
+    local imported, msgs, warns = M.importInveq(overrides, opts.inveqConfig, opts.importStore, opts.write)
+    for _, w in ipairs(warns) do warnings[#warnings + 1] = w end
+    for _, m in ipairs(msgs) do messages[#messages + 1] = m end
+    for _, w in ipairs(M.apply(cfg, imported)) do warnings[#warnings + 1] = w end
   end
-  if err then return cfg, { "config.lua not loaded (" .. tostring(err) .. "); using the defaults" }, false end
-  return cfg, {}, false
+  if overrides then
+    for _, w in ipairs(M.apply(cfg, overrides)) do warnings[#warnings + 1] = w end
+    return cfg, warnings, true, messages
+  end
+  if err then
+    warnings[#warnings + 1] = "config.lua not loaded (" .. tostring(err) .. "); using the defaults"
+    return cfg, warnings, false, messages
+  end
+  return cfg, warnings, false, messages
 end
 
 return M

@@ -49,6 +49,27 @@ function M.splitPlain(s, sep)
   end
 end
 
+-- Lines strictly between the first openTag line and the next closeTag line,
+-- for every such block. Returns an array of blocks (each an array of lines).
+-- Copied from aard-inveq (inveq.util.blocks).
+function M.blocks(lines, openTag, closeTag)
+  local result, current = {}, nil
+  for i = 1, #lines do
+    local line = M.trim(lines[i])
+    if line == openTag then
+      current = {}
+    elseif line == closeTag then
+      if current then
+        result[#result + 1] = current
+      end
+      current = nil
+    elseif current then
+      current[#current + 1] = lines[i]
+    end
+  end
+  return result
+end
+
 -- Object ids exceed 2^31: always format them with %.0f, never %d.
 function M.idString(id)
   if type(id) ~= "number" then return tostring(id) end

@@ -1,0 +1,27 @@
+{invdetails}
+{invheader}3941777200|1|Armor|500|5|torso|unique, hum, magic, v3||||1|||70
+{statmod}Hit roll|1
+{statmod}Damage roll|1
+{statmod}Constitution|2
+{statmod}Luck|1
+{statmod}Strength|1
+{statmod}Intelligence|1
+{/invdetails}
+{invdetails}
+{invheader}4000257235|24|Armor|24|5|head|glow, anti-good, v3||||2|||0
+{statmod}Mana|20
+{/invdetails}
+{invdetails}
+{invheader}4000257236|24|Weapon|24|3|wield|glow, anti-good, v3|||||||122
+{weapon}sword|28|slash|Slash|
+{statmod}Damage roll|1
+{statmod}Hit roll|1
+{/invdetails}
+{invdetails}
+{invheader}3999832649|26|Treasure|100|3|neck|evil, magic, v3|||||||0
+{statmod}Mana|25
+{/invdetails}
+{invdetails}
+{invheader}3887193971|1|Container|2000|1||glow, hum, magic, burn-proof, v3|||||||0
+{container}300|20|9|5|8|6|80
+{/invdetails}

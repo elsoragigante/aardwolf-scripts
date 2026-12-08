@@ -1,0 +1,20 @@
+                          Default   Your  
+Affect Bonus      Keyword Points    Points 
+----------------- ------- -------  -------
+Strength          str          10       10
+Intelligence      int          10       10
+Wisdom            wis          15       15
+Dexterity         dex          10       10
+Constitution      con          15       15
+Luck              lck          10       10
+------------------------------------------
+Hit points        hp            0        0
+Mana              mana          0        0
+Moves             moves         0        0
+------------------------------------------
+Hit roll          hr            5        5
+Damage roll       dr            5        5
+Resists           resist        0        0
+------------------------------------------
+Damage            dam           4        4
+------------------------------------------

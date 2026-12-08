@@ -1,0 +1,12 @@
+Comparing worn 'A Squire's Ring' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 A Squire's Ring                3984169146      10
+--------------- --- ------------------------------ ---------- -------
+Rfinger           1 A Squire's Ring                3984169145      10
+                 17 a Kobalos ring                 4000469875      10
+
+[ 2 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+

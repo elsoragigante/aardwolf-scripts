@@ -1,0 +1,25 @@
+local T = require("testlib")
+local wearable = require("aard.eq_wearable")
+
+local w = wearable.parse(T.fixture("from-inveq/wearable.txt"))
+
+T.test("parses all 30 slots in order", function(c)
+  c.eq(#w.order, 30, "slot count")
+  c.eq(w.order[1], "light")
+  c.eq(w.order[30], "sleeping")
+end)
+
+T.test("slot record", function(c)
+  c.eq(w.slots.neck1, { num = 5, keyword = "neck1", description = "Worn around neck", wearflag = "neck" })
+  c.eq(w.slots.rfinger.description, "Worn on right finger", "bracket touching text")
+  c.eq(w.byNum[24], "wielded")
+  c.eq(w.byNum[33], nil, "33 not in table")
+end)
+
+T.test("wear flag to slots", function(c)
+  c.eq(w.byFlag.neck, { "neck1", "neck2" })
+  c.eq(w.byFlag.wield, { "wielded", "second" })
+  c.eq(w.byFlag.ear, { "lear", "rear" })
+  c.eq(w.byFlag.medal, { "medal1", "medal2", "medal3", "medal4" })
+  c.eq(w.byFlag.torso, { "torso" })
+end)

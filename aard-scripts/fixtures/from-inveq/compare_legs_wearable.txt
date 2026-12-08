@@ -1,0 +1,13 @@
+Comparing worn 'Neophyte's Starstride Greaves' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 Neophyte's Starstride Greaves  3984167759      15
+--------------- --- ------------------------------ ---------- -------
+                  8 Metalworking Chaps             4000215137       0
+                  8 Metalworking Chaps             4000556614       0
+
+[ 2 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > 

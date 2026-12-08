@@ -23,6 +23,25 @@ local files = {
   "test_safety",
   "test_glue",
   "test_build",
+  -- aard-inveq 0.5.1's suite, ported (Session B)
+  "test_eq_colors",
+  "test_eq_wearable",
+  "test_eq_itemdata",
+  "test_eq_compare",
+  "test_eq_invdetails",
+  "test_eq_slots",
+  "test_eq_analyze",
+  "test_eq_deep",
+  "test_eq_report",
+  "test_eq_screen",
+  "test_eq_levelwatch",
+  "test_eq_config",
+  "test_eq_capture",
+  "test_eq_scan",
+  "test_eq_recorder",
+  "test_eq_glue",
+  "test_eq_api",
+  "test_eq_dualwield",
 }
 for _, name in ipairs(files) do
   T.file(name)

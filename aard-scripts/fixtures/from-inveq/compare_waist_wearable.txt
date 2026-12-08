@@ -1,0 +1,9 @@
+Comparing worn 'Viper Skin Belt' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 a Viper Skin Belt              3887153425      50
+--------------- --- ------------------------------ ---------- -------
+No matching items found.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > 

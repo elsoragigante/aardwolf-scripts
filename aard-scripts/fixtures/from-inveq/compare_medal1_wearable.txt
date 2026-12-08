@@ -1,0 +1,8 @@
+Comparing worn 'Academy Graduation Medal' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 Academy Graduation Medal       3941219913     120
+--------------- --- ------------------------------ ---------- -------
+No matching items found.
+

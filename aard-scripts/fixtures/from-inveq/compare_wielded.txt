@@ -1,0 +1,17 @@
+Comparing worn 'Searing Blaze' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **  20 Searing Blaze                  3997394854     150
+--------------- --- ------------------------------ ---------- -------
+                 24 an ethereal blade              4000257236     122
+                 22 Ego Crusher                    3997755035     112
+                 20 a Taureathean Battle Mace      3998886115     104
+                 13 a Kobalos axe                  4000469873      96
+                 21 a constable's nightstick       4000199194      96
+                 10 a fiery ranger bow             3984171219      85
+                 10 a small screwdriver            4000215140      36
+                 12 a small screwdriver            4000556617      36
+
+[ 8 items listed ]
+See 'compare <item> details' for detailed stats on a single item.

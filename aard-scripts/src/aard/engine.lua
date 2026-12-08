@@ -68,6 +68,7 @@ function M.new(o)
   e.invmonSkipped = nil
   e.refreshHandle = nil
   e.lastEventAt = nil
+  e.feeders = {}         -- other line consumers (aard.eq): see addFeeder
   return e
 end
 
@@ -90,7 +91,40 @@ end
 M.once = once
 
 function E:isBusy()
-  return self.job ~= nil or self.toggle:isPending()
+  if self.job ~= nil or self.toggle:isPending() then return true end
+  for _, f in ipairs(self.feeders) do
+    if f.isBusy and f.isBusy() then return true end
+  end
+  return false
+end
+
+-- Another line consumer (Session B: aard.eq's compare/invdetails capture and
+-- its recorder). f = {
+--   observe   = function(line) end,            -- optional: sees every line first
+--   wantsLines = function() -> bool,           -- optional
+--   feed      = function(line) -> consumed, hide,
+--   isBusy    = function() -> bool,            -- hides bare prompts, blocks jobs
+-- }
+-- Returns a remove function.
+function E:addFeeder(f)
+  self.feeders[#self.feeders + 1] = f
+  return function()
+    for i, x in ipairs(self.feeders) do
+      if x == f then table.remove(self.feeders, i) return end
+    end
+  end
+end
+
+-- Hold the engine's job slot for another module's read (aard.eq's compare
+-- sweep), so no scan, verify or refresh starts in between. Returns the job,
+-- or nil and a reason. Give it back with release(job).
+function E:claim(kind)
+  if self.job then return nil, "busy (" .. self.job.kind .. ")" end
+  return self:startJob(kind)
+end
+
+function E:release(job, ok, err)
+  if job and self.job == job then self:endJob(job, ok, err) end
 end
 
 function E:age()
@@ -125,6 +159,9 @@ function E:feed(line)
   line = string.gsub(tostring(line or ""), "\r$", "")
   local cfg = self.config
   local body, hasPrompt = prompt.strip(line, cfg.promptPattern)
+  for _, f in ipairs(self.feeders) do
+    if f.observe then pcall(f.observe, line) end
+  end
   local tags = {}
   local evs = invmon.parse(body)
   for _, ev in ipairs(evs) do
@@ -143,12 +180,20 @@ function E:feed(line)
   end
   if #evs == 0 then
     if self.scanner:wantsLines() then consumed, hide = self.scanner:feed(line) end
+    if not consumed then
+      for _, f in ipairs(self.feeders) do
+        if f.feed and (not f.wantsLines or f.wantsLines()) then
+          consumed, hide = f.feed(line)
+          if consumed then break end
+        end
+      end
+    end
     if not consumed then reply = self.toggle:feedText(body) end
     if reply == "ours" and not hasPrompt then self.toggleTail = true end
   end
   local d = screen.decide(line, {
     consumed = consumed, hide = hide, tags = tags, ownReply = reply == "ours",
-    busy = self.scanner:isRunning() or self.toggle:isPending(),
+    busy = self:isBusy(),
     debug = self.log.debug, promptPattern = cfg.promptPattern,
   })
   if hasPrompt and self.autoArmed then
@@ -333,6 +378,43 @@ function E:verify(cb)
   if not started then
     if self.job == job then self.job = nil end
     cb({ status = "busy", ok = false, error = err, added = {}, removed = {}, changed = {} })
+  end
+end
+
+-- Re-read some scopes and apply them (aard.eq's cheap refresh before an
+-- eqcheck: { "carried", "worn" } = invdata + eqdata). Events during the read
+-- are replayed. Differences are not drift here: the caller reads exactly
+-- because the model may be behind (no events, uncertain, dirty).
+-- cb(ok, errOrTotal) exactly once, total = { added, removed, changed }.
+function E:readScopes(scopes, cb)
+  cb = once(cb)
+  if self.job then return cb(false, "busy (" .. self.job.kind .. ")") end
+  local steps = {}
+  for i, sc in ipairs(scopes) do steps[i] = { scope = sc } end
+  local job = self:startJob("read")
+  local started, err = self.scanner:read(steps, function(r)
+    if r.status ~= "ok" then
+      local why = r.status .. (#(r.errors or {}) > 0 and (": " .. table.concat(r.errors, "; ")) or "")
+      cb(false, why, r)
+      return self:endJob(job, false, why)
+    end
+    local total = { added = {}, removed = {}, changed = {}, sent = r.sent }
+    for _, rd in ipairs(r.reads) do
+      local src = (rd.scope == "worn" and "eqdata") or (rd.scope == "keyring" and "keyring") or "invdata"
+      local rep = self.model:applyScope(rd.rows, rd.scope, src)
+      for _, k in ipairs({ "added", "removed", "changed" }) do
+        for _, e in ipairs(rep[k]) do total[k][#total[k] + 1] = e end
+      end
+    end
+    self:replay(job.events)
+    self.log:add("debug", string.format("read %d scopes: +%d -%d ~%d", #r.reads,
+      #total.added, #total.removed, #total.changed))
+    cb(true, total)
+    self:endJob(job, true)
+  end)
+  if not started then
+    if self.job == job then self.job = nil end
+    cb(false, err or "busy")
   end
 end
 

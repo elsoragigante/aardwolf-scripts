@@ -54,9 +54,16 @@ function T.test(name, fn)
   end
 end
 
+-- aard-inveq's ported tests name their fixtures without the from-inveq/
+-- folder: a name not found at the top is looked up there.
 function T.fixture(name)
   local path = T.root .. "/fixtures/" .. name
-  local f = assert(io.open(path, "rb"), "missing fixture " .. path)
+  local f = io.open(path, "rb")
+  if not f then
+    path = T.root .. "/fixtures/from-inveq/" .. name
+    f = io.open(path, "rb")
+  end
+  assert(f, "missing fixture " .. path)
   local s = f:read("*a")
   f:close()
   return s

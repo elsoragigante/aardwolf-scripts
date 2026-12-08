@@ -1,0 +1,12 @@
+Comparing worn 'Aylorian Academy wristband' to worn/inventory items:
+
+Wear Location   Lvl Item Description               Object Id    Score
+--------------- --- ------------------------------ ---------- -------
+** This Item **   1 Aylorian Academy wristband     3887166066      15
+--------------- --- ------------------------------ ---------- -------
+Rwrist            1 Neophyte's Dawn-etched Bands   3941932651      10
+                 18 demon bracer                   4000254212       5
+
+[ 2 items listed ]
+See 'compare <item> details' for detailed stats on a single item.
+
