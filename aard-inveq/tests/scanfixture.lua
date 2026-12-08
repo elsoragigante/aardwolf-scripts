@@ -21,9 +21,30 @@ M.REAL = {
   medal1 = "compare_medal1_wearable.txt", wielded = "compare_wielded.txt",
 }
 
-function M.build()
+-- The recorded character wears a shield (slot `shield`, wear location 23)
+-- and holds a potion (slot `hold`, 26), so its empty `second` slot is
+-- skipped (dual wield would remove both). M.eqdataText{ drop = { "shield",
+-- "hold" } } is the same eqdata without those rows.
+function M.eqdataText(opts)
+  opts = opts or {}
+  local text = T.fixture("eqdata.txt")
+  if not opts.drop then return text end
   local w = wearable.parse(T.fixture("wearable.txt"))
-  local eq = itemdata.parseEqdata(T.fixture("eqdata.txt"), w)
+  local dropNum = {}
+  for _, slot in ipairs(opts.drop) do dropNum[tostring(w.slots[slot].num)] = true end
+  local out = {}
+  for line in string.gmatch(text, "[^\n]+") do
+    local loc = string.match(line, ",(%-?%d+),%-?%d+%s*$")
+    if not (loc and dropNum[loc] and string.find(line, "^%d")) then out[#out + 1] = line end
+  end
+  return table.concat(out, "\n") .. "\n"
+end
+
+-- opts.offhandFree: no shield worn and nothing held (second is suggested).
+function M.build(opts)
+  opts = opts or {}
+  local w = wearable.parse(T.fixture("wearable.txt"))
+  local eq = itemdata.parseEqdata(M.eqdataText(opts.offhandFree and { drop = { "shield", "hold" } } or nil), w)
   local inv = itemdata.parseInvdata(T.fixture("invdata.txt"), w)
   local result = { status = "ok", wearable = w, eqdata = eq, invdata = inv,
     slots = {}, compares = {}, errors = {} }

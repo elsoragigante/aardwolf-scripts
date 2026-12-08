@@ -33,8 +33,8 @@ T.test("fixtures: no upgrades in head, torso, arms, legs, feet, waist, neck1, ne
   end
 end)
 
-T.test("fixtures: empty second takes the top 3 from compare wielded", function(c)
-  local a = analyze.analyze(scanfixture.build(), {})
+T.test("fixtures (no shield, nothing held): empty second takes the top 3 from compare wielded", function(c)
+  local a = analyze.analyze(scanfixture.build{ offhandFree = true }, {})
   local second
   for _, e in ipairs(a.empties) do
     if e.flag == "wield" then second = e end
@@ -68,7 +68,7 @@ T.test("fixtures: above is unchecked, sleeping ignored", function(c)
   c.eq(a.unchecked[1].flag, "above")
   c.eq(a.unchecked[1].slots, { "above" })
   c.eq(analyze.uncheckedSlots(a), { "above" })
-  c.eq(#a.empties, 2, "wield and medal")
+  c.eq(#a.empties, 1, "medal; second is skipped (the fixture wears a shield)")
 end)
 
 T.test("fixtures: ignoreSlots {} reports sleeping as unchecked too", function(c)
@@ -82,11 +82,11 @@ T.test("fixtures: minDiff 30 removes the +25 body upgrade", function(c)
 end)
 
 T.test("a timed-out sibling compare leaves the empty slot unchecked", function(c)
-  local scan = scanfixture.build()
+  local scan = scanfixture.build{ offhandFree = true }
   scan.compares.wielded = { status = "timeout", candidates = {} }
   local a = analyze.analyze(scan, {})
-  c.eq(analyze.uncheckedSlots(a), { "second", "above" })
-  c.eq(a.unchecked[1].reason, "compare wielded failed")
+  c.eq(analyze.uncheckedSlots(a), { "shield", "second", "hold", "above" })
+  c.eq(a.unchecked[2].reason, "compare wielded failed")
 end)
 
 -- Synthetic ----------------------------------------------------------------
@@ -201,7 +201,7 @@ T.test("empty paired slot skips the item worn in the sibling", function(c)
 end)
 
 T.test("no wearable table: empty result", function(c)
-  c.eq(analyze.analyze({}, {}), { upgrades = {}, empties = {}, unchecked = {} })
+  c.eq(analyze.analyze({}, {}), { upgrades = {}, empties = {}, unchecked = {}, skipped = {} })
 end)
 
 T.test("exact duplicates collapse into one entry before the per-slot cut", function(c)

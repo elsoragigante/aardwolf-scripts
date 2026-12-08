@@ -33,6 +33,7 @@
 --   upgrades  = { { id, slot, score, wornScore, diff, name, level }, ... },
 --   emptySlot = { { id, slot, slots, score, name, level }, ... },
 --   unchecked = { "above", ... },
+--   skipped   = { { slot = "second", reason = "shield" | "held" | "ignored" }, ... } (0.5.1)
 --   warnings  = { "compare head: timeout", ... },
 --   time = os.time(),
 -- }
@@ -74,18 +75,22 @@ function M.candidates(analysis)
       end
     end
   end
-  return upgrades, empty, analyzeMod.uncheckedSlots(analysis)
+  local skipped = {}
+  for _, s in ipairs(analysis.skipped or {}) do
+    skipped[#skipped + 1] = { slot = s.slot, reason = s.reason }
+  end
+  return upgrades, empty, analyzeMod.uncheckedSlots(analysis), skipped
 end
 
 function M.success(analysis, time, warnings)
-  local up, empty, unchecked = M.candidates(analysis)
-  return { ok = true, upgrades = up, emptySlot = empty, unchecked = unchecked,
+  local up, empty, unchecked, skipped = M.candidates(analysis)
+  return { ok = true, upgrades = up, emptySlot = empty, unchecked = unchecked, skipped = skipped,
     warnings = copy(warnings), time = time }
 end
 
 function M.failure(err, time, detail)
   return { ok = false, error = err, detail = detail, upgrades = {}, emptySlot = {},
-    unchecked = {}, warnings = {}, time = time }
+    unchecked = {}, skipped = {}, warnings = {}, time = time }
 end
 
 -- The error word for a scan that did not finish with status "ok".

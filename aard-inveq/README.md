@@ -103,12 +103,31 @@ return {
   maxPerSlot = 3,       -- upgrades listed per slot (default 3)
   maxEmpty = 3,         -- suggestions per empty slot group (default 3)
   ignoreSlots = { "sleeping" },       -- empty slots never reported
+  ignoreEmptySlots = { "second" },    -- empty slots never suggested or listed (default {}), e.g. if you don't dual wield
+  secondNeedsNoShield = true,         -- guardians only: a shield does not block second (default false)
   deepTypes = { 1, 3, 4, 5, 6, 7 },   -- invdata types eqcheck deep looks up
   characterLevel = 30,  -- used when GMCP gives no level (default: none)
   links = true,         -- clickable [wear] links (default false)
   levelHint = false,    -- no level-up reminder (default true)
 }
 ```
+
+`ignoreEmptySlots` must be a list of slot names (strings); anything else is ignored with one warning. Slots listed there are never suggested and nothing is printed about them; other packages see them in the API's `skipped` list with reason `"ignored"`.
+
+### Dual wield (the empty `second` slot)
+
+Aardwolf's `help dual wield`: there is no room for a shield or a held item while using two weapons, and dual wielding removes them. `help shields`: only guardians may wield a second weapon while wearing a shield. So while a shield is worn (or anything is held), `eqcheck` does not list weapons for an empty `second` slot; it prints one line instead:
+
+```
+Empty slots
+  second: skipped (a shield is worn; dual wield would remove it)
+```
+
+(`an item is held` for the hold slot.) The slots are found by wear flag in the game's `wearable` table: `shield`, `hold`, and the second `wield` slot.
+
+- **Guardians** (Paladin subclass) may use a shield with a second weapon. The package cannot tell reliably whether you are one, so nothing changes by itself: set `secondNeedsNoShield = true` to turn the shield rule off. A held item still blocks `second`.
+- **Not checked:** the second weapon must weigh half of the first or less, and you need the dual wield skill. A weapon `eqcheck` lists for `second` may still fail for either reason.
+- If you never dual wield, `ignoreEmptySlots = { "second" }` hides the slot entirely.
 
 The file is read when the package loads (install, profile start, reinstall). It runs with no access to any function; unknown keys and values of the wrong type are skipped with a warning. It lives outside the package folder, so upgrades keep it.
 

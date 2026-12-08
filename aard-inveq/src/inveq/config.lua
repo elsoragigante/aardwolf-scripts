@@ -37,6 +37,18 @@ M.maxEmpty = 3
 -- Empty slots the analysis never reports.
 M.ignoreSlots = { "sleeping" }
 
+-- Empty slots never suggested and never listed (0.5.1), e.g. { "second" }
+-- if you don't dual wield. Other packages see them as skipped, reason
+-- "ignored". A list of slot names (strings).
+M.ignoreEmptySlots = {}
+
+-- Dual wield (0.5.1): while a shield is worn or an item is held, the empty
+-- `second` slot is skipped ("second: skipped ..."), because Aardwolf removes
+-- shield and held items when you dual wield. true: the shield no longer
+-- blocks it (Paladin Guardians may use a shield with a second weapon; the
+-- package cannot tell whether you are one). A held item still blocks it.
+M.secondNeedsNoShield = false
+
 -- `eqcheck deep`: invdata item types to look up with invdetails
 -- (1 light, 3 wand, 4 stave, 5 weapon, 6 treasure, 7 armor).
 M.deepTypes = { 1, 3, 4, 5, 6, 7 }
@@ -60,7 +72,25 @@ M.TYPES = {
   minDiff = "number", maxPerSlot = "number", maxEmpty = "number",
   ignoreSlots = "table", deepTypes = "table", characterLevel = "number",
   links = "boolean", levelHint = "boolean",
+  ignoreEmptySlots = "table", secondNeedsNoShield = "boolean",
 }
+
+-- Extra checks for some keys (after the type check): true when valid.
+M.VALIDATE = {
+  ignoreEmptySlots = function(v)
+    local n = 0
+    for k in pairs(v) do
+      if type(k) ~= "number" or k < 1 or k ~= math.floor(k) then return false end
+      n = n + 1
+    end
+    if n ~= #v then return false end
+    for _, x in ipairs(v) do
+      if type(x) ~= "string" then return false end
+    end
+    return true
+  end,
+}
+M.VALIDATE_TEXT = { ignoreEmptySlots = "a list of slot names (strings)" }
 
 -- Copy known keys of `overrides` into `cfg`. Returns a list of warnings for
 -- unknown keys and wrong types (those keys are skipped).
@@ -77,6 +107,9 @@ function M.apply(cfg, overrides)
     elseif type(v) ~= want then
       warnings[#warnings + 1] = string.format("setting '%s' must be a %s, got %s; ignored",
         k, want, type(v))
+    elseif M.VALIDATE[k] and not M.VALIDATE[k](v) then
+      warnings[#warnings + 1] = string.format("setting '%s' must be %s; ignored",
+        k, M.VALIDATE_TEXT[k] or ("a valid " .. want))
     else
       cfg[k] = v
     end

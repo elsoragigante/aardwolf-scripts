@@ -72,8 +72,9 @@ local function newApi(d)
 end
 
 T.test("api.candidates: the fixture analysis, every id of eqcheck's lists", function(c)
-  local a = analyze.analyze(scanfixture.build(), {})
-  local up, empty, unchecked = api.candidates(a)
+  local a = analyze.analyze(scanfixture.build{ offhandFree = true }, {})
+  local up, empty, unchecked, skipped = api.candidates(a)
+  c.eq(skipped, {})
   local wantUp, wantEmpty = analysisIds(a)
   c.eq(idList(up), wantUp)
   c.eq(idList(empty), wantEmpty)
@@ -86,7 +87,7 @@ T.test("api.candidates: the fixture analysis, every id of eqcheck's lists", func
   c.eq(empty[1].slot, "second")
   c.eq(empty[1].slots, { "second" })
   c.eq(empty[1].score, 122)
-  c.eq(unchecked, { "above" })
+  c.eq(unchecked, { "shield", "hold", "above" })
   for _, e in ipairs(up) do c.eq(type(e.id), "number", "ids are numbers") end
   for _, e in ipairs(empty) do c.eq(type(e.id), "number", "ids are numbers") end
 end)
@@ -110,14 +111,15 @@ T.test("getCandidates: callback once with the analysis of the scan", function(c)
   c.eq(#calls, 0, "not before the scan ends")
   c.eq(#d.timers, 1, "a watchdog")
   c.eq(d.timers[1].seconds, 60)
-  d.finish(scanfixture.build())
+  d.finish(scanfixture.build{ offhandFree = true })
   c.eq(#calls, 1)
   local r = calls[1]
   c.eq(r.ok, true)
   c.eq(r.error, nil)
   c.eq(idList(r.upgrades), { 4000199195 })
   c.eq(idList(r.emptySlot), { 4000257236, 3997755035, 3998886115 })
-  c.eq(r.unchecked, { "above" })
+  c.eq(r.unchecked, { "shield", "hold", "above" })
+  c.eq(r.skipped, {})
   c.eq(r.time, 1234567)
   c.eq(d.timers[1].cancelled, true, "watchdog cancelled")
   d.timers[1].fn()   -- a late watchdog does nothing
@@ -219,7 +221,7 @@ T.test("getCandidates: maxAge reuses a fresh analysis, else scans", function(c)
   local d = fakeDeps()
   local s = newApi(d)
   local calls = {}
-  s:remember(analyze.analyze(scanfixture.build(), {}), {})
+  s:remember(analyze.analyze(scanfixture.build{ offhandFree = true }, {}), {})
   d.now = 1030
   s.public.getCandidates({ maxAge = 60 }, function(r) calls[#calls + 1] = r end)
   c.eq(#calls, 1)
@@ -280,7 +282,7 @@ T.test("glue: getCandidates = eqcheck's lists, same commands, no report printed"
   local eqSent = fm.sent
   local eqAnalysis = fm.env.inveq.lastAnalysis
   local wantUp, wantEmpty = analysisIds(eqAnalysis)
-  c.truthy(#wantEmpty > 0, "the fixtures have empty-slot candidates")
+  c.eq(wantEmpty, {}, "the fixture wears a shield: second is skipped")
 
   local fm2 = fresh()
   local echoedBefore = #fm2.echoed
@@ -294,6 +296,7 @@ T.test("glue: getCandidates = eqcheck's lists, same commands, no report printed"
   c.eq(idList(r.upgrades), wantUp)
   c.eq(idList(r.emptySlot), wantEmpty)
   c.eq(r.unchecked, analyze.uncheckedSlots(eqAnalysis))
+  c.eq(r.skipped, { { slot = "second", reason = "shield" } })
   c.eq(fm2.sent, eqSent, "exactly the commands eqcheck sends")
   for _, cmd in ipairs(fm2.sent) do
     local readOnly = cmd == "wearable" or cmd == "eqdata" or cmd == "invdata"
@@ -363,7 +366,8 @@ T.test("glue: maxAge reuses the last eqcheck without sending anything", function
   fm.env.inveq.api.getCandidates({ maxAge = 30 }, function(r) calls[#calls + 1] = r end)
   c.eq(#calls, 1)
   c.eq(#fm.sent, n, "nothing sent")
-  c.eq(idList(calls[1].emptySlot), { 4000257236, 3997755035, 3998886115 })
+  c.eq(idList(calls[1].emptySlot), {})
+  c.eq(calls[1].skipped, { { slot = "second", reason = "shield" } })
 end)
 
 -- Tag isolation: another package's tagged output must not be taken while

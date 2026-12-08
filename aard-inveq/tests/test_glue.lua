@@ -358,7 +358,9 @@ T.test("settings file in the profile is loaded at startup", function(c)
   c.truthy(string.find(table.concat(fm.echoed), "character level: 12 (config.characterLevel)", 1, true), "fallback")
   fm:input("eqcheck")
   fm:run()
-  c.truthy(string.find(table.concat(fm.echoed), "Upgrades (0)", 1, true), "minDiff applied")
+  -- 0.5.1: the fixture wears a shield, so second is skipped and nothing is left.
+  c.truthy(string.find(table.concat(fm.echoed), "No upgrades: nothing you carry beats what you wear or fits an empty slot.\n"
+    .. "second: skipped (a shield is worn; dual wield would remove it)\n", 1, true), "minDiff applied")
   -- A broken file: warning, defaults kept.
   f = assert(io.open(h .. "/aard-inveq-data/config.lua", "w"))
   f:write("return {\n")

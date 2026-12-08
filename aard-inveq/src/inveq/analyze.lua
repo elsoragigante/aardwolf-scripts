@@ -5,8 +5,8 @@
 --
 -- scanResult is what inveq.scan passes to its onDone: wearable, eqdata,
 -- invdata, slots (compared, in slot order) and compares (slot -> parsed).
--- config: minDiff, maxPerSlot, maxEmpty, ignoreSlots (defaults from
--- inveq.config for anything missing).
+-- config: minDiff, maxPerSlot, maxEmpty, ignoreSlots, ignoreEmptySlots,
+-- secondNeedsNoShield (defaults from inveq.config for anything missing).
 --
 -- Returns:
 --   upgrades  = { { slot, flag, paired, worn = {id, name, level, score},
@@ -15,6 +15,7 @@
 --   empties   = { { flag, slots = {"medal2", ...}, from = "medal1",
 --                   status = "ok" | "none", candidates = { item, ... } }, ... }
 --   unchecked = { { flag, slots = {"above"}, reason }, ... }
+--   skipped   = { { slot = "second", reason = "shield" | "held" | "ignored" }, ... }
 --
 -- Rules:
 --   * Only carried candidates count (wornInSlot == nil): a row labelled with
@@ -25,6 +26,16 @@
 --   * An empty slot borrows the compare table of an occupied slot with the
 --     same wear flag. If no slot with that flag is occupied (or its compare
 --     failed), the empty slot is "unchecked": `eqcheck deep` looks it up.
+--   * Dual wield (0.5.1): the off-hand slot (a `wield` slot after the first,
+--     `second` in the wearable table) is not suggested while a `shield`-flag
+--     slot or a `hold`-flag slot is occupied: Aardwolf's `help dual wield`
+--     says dual wielding removes held and shield items, `help shields` that
+--     only guardians may wield a second weapon with a shield. It is skipped
+--     with reason "shield" (unless secondNeedsNoShield) or "held". Not
+--     checked: the off-hand weapon's weight (half of the main weapon or
+--     less) and whether the dual wield skill is learned.
+--   * Slots in ignoreEmptySlots are skipped with reason "ignored" (never
+--     suggested, never unchecked).
 --   * Exact duplicates (same full name, level and score) in one slot's list
 --     are one entry: item.ids holds every object id (first one first),
 --     item.count how many. This happens before the maxPerSlot / maxEmpty cut.
@@ -155,9 +166,40 @@ local function findUpgrades(scan, w, config, names)
   return out
 end
 
+-- A list of strings as a set; anything else (a bad setting) -> {}.
+local function stringSet(list)
+  local set = {}
+  if type(list) ~= "table" then return set end
+  for _, v in ipairs(list) do
+    if type(v) == "string" then set[v] = true end
+  end
+  return set
+end
+
+-- Off-hand slots: every `wield`-flag slot after the first (`second`).
+function M.offhandSlots(w)
+  local set = {}
+  local list = (w.byFlag and w.byFlag.wield) or {}
+  for i = 2, #list do set[list[i]] = true end
+  return set
+end
+
+-- Why the off-hand cannot be used now: "shield", "held" or nil.
+function M.offhandBlocked(w, occupied, config)
+  local function any(flag)
+    for _, s in ipairs((w.byFlag and w.byFlag[flag]) or {}) do
+      if occupied[s] then return true end
+    end
+    return false
+  end
+  if not setting(config, "secondNeedsNoShield") and any("shield") then return "shield" end
+  if any("hold") then return "held" end
+  return nil
+end
+
 local function findEmpties(scan, w, config, names)
-  local empties, unchecked = {}, {}
-  if not scan.eqdata then return empties, unchecked end
+  local empties, unchecked, skipped = {}, {}, {}
+  if not scan.eqdata then return empties, unchecked, skipped end
   local maxEmpty = setting(config, "maxEmpty")
   local compares = scan.compares or {}
   local occupied = {}
@@ -165,17 +207,30 @@ local function findEmpties(scan, w, config, names)
     if item.slot then occupied[item.slot] = true end
   end
 
+  local ignored = stringSet(setting(config, "ignoreEmptySlots"))
+  local offhand = M.offhandSlots(w)
+  local blocked = M.offhandBlocked(w, occupied, config)
+
   -- Empty slots grouped by wear flag, in slot order.
   local groups, byFlag = {}, {}
   for _, slot in ipairs(slots.emptySlots(w, scan.eqdata, setting(config, "ignoreSlots"))) do
     local flag = w.slots[slot].wearflag
-    local g = byFlag[flag]
-    if not g then
-      g = { flag = flag, slots = {} }
-      byFlag[flag] = g
-      groups[#groups + 1] = g
+    if ignored[slot] then
+      skipped[#skipped + 1] = { slot = slot, reason = "ignored" }
+      flag = nil
+    elseif offhand[slot] and blocked then
+      skipped[#skipped + 1] = { slot = slot, reason = blocked }
+      flag = nil
     end
-    g.slots[#g.slots + 1] = slot
+    if flag then
+      local g = byFlag[flag]
+      if not g then
+        g = { flag = flag, slots = {} }
+        byFlag[flag] = g
+        groups[#groups + 1] = g
+      end
+      g.slots[#g.slots + 1] = slot
+    end
   end
 
   for _, g in ipairs(groups) do
@@ -213,16 +268,16 @@ local function findEmpties(scan, w, config, names)
       }
     end
   end
-  return empties, unchecked
+  return empties, unchecked, skipped
 end
 
 function M.analyze(scan, config)
-  local result = { upgrades = {}, empties = {}, unchecked = {} }
+  local result = { upgrades = {}, empties = {}, unchecked = {}, skipped = {} }
   local w = scan and scan.wearable
   if not w then return result end
   local names = M.fullNames(scan)
   result.upgrades = findUpgrades(scan, w, config, names)
-  result.empties, result.unchecked = findEmpties(scan, w, config, names)
+  result.empties, result.unchecked, result.skipped = findEmpties(scan, w, config, names)
   return result
 end
 

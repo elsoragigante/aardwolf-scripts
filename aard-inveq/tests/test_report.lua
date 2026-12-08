@@ -5,8 +5,23 @@ local scanfixture = require("scanfixture")
 
 local FOOTER = "Scores use your compare settings (compare set all)."
 
-T.test("snapshot: the fixtures' report", function(c)
+T.test("snapshot: the fixtures' report, shield worn: second is skipped", function(c)
   local scan = scanfixture.build()
+  local lines = report.plain(report.build(analyze.analyze(scan, {}), scan, nil, {}))
+  c.eq(lines, {
+    "eqcheck",
+    "Upgrades (1)",
+    "  body     Neophyte's Glyph-woven Shirt (10) -> a constable badge (lvl 17) (35)  +25  4000199195",
+    "Empty slots",
+    "  medal2, medal3, medal4: nothing you carry fits (from compare medal1)",
+    "  second: skipped (a shield is worn; dual wield would remove it)",
+    "Not checked: above (no compare table). Type 'eqcheck deep' to look them up with invdetails.",
+    FOOTER,
+  })
+end)
+
+T.test("snapshot: the fixtures' report without shield and held item", function(c)
+  local scan = scanfixture.build{ offhandFree = true }
   local lines = report.plain(report.build(analyze.analyze(scan, {}), scan, nil, {}))
   c.eq(lines, {
     "eqcheck",
@@ -18,13 +33,13 @@ T.test("snapshot: the fixtures' report", function(c)
     "      an ethereal blade (lvl 24) (122)  4000257236",
     "      Ego Crusher (lvl 22) (112)  3997755035",
     "      a Taureathean Battle Mace (lvl 20) (104)  3998886115",
-    "Not checked: above (no compare table). Type 'eqcheck deep' to look them up with invdetails.",
+    "Not checked: shield, hold, above (no compare table). Type 'eqcheck deep' to look them up with invdetails.",
     FOOTER,
   })
 end)
 
 T.test("snapshot: with eqcheck deep results and a scan error", function(c)
-  local scan = scanfixture.build()
+  local scan = scanfixture.build{ offhandFree = true }
   scan.errors = { "compare head: timeout" }
   local d = { status = "ok", total = 34, done = 34, fromCache = 4, tooHigh = 0, errors = {},
     found = { { flag = "above", slots = { "above" }, items = {

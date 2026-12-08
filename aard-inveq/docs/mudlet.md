@@ -70,6 +70,8 @@ The manual checklist passed:
 
 ## Still not verified
 
+- 0.5.1: the dual-wield skip line in Mudlet with a shield worn, and that the suggestions come back when the shield is removed.
+
 - 0.5.0: `inveq.api` has not been called in Mudlet yet: that `getCandidates` prints nothing on screen and its scan hides lines like `eqcheck` does; that two packages' `"^"` triggers both see every line (expected from the docs).
 
 - Session 4: cutting `{eqdata}` from the prompt's line with `selectString`/`replace("")` inside the catch-all trigger (documented calls, not yet run in Mudlet). Hiding bare prompts with `deleteLine()` while busy: with GA, whether Mudlet ever runs triggers on a prompt that is later joined by more text on the same screen line.

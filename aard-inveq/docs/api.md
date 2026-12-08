@@ -39,14 +39,17 @@ Game commands sent: only those `eqcheck` sends: `wearable` (once per session, th
 | `upgrades` | list of `{ id, slot, score, wornScore, diff, name, level }`: a carried item that beats what is worn in `slot` by `diff` (= `score - wornScore`, at least the user's `minDiff`) |
 | `emptySlot` | list of `{ id, slot, slots, score, name, level }`: a carried item that fits an empty slot. `slot` is the first of the empty slots it fits (`slots` lists all of them, e.g. `medal2, medal3, medal4`) |
 | `unchecked` | list of slot names inveq could not check (no worn item with that wear flag, e.g. `"above"`) |
+| `skipped` | (0.5.1, additive) list of `{ slot, reason }`: empty slots inveq deliberately does not suggest anything for. `reason` is `"shield"` or `"held"` (the off-hand slot `second` while a shield is worn or an item is held: dual wield would remove them) or `"ignored"` (the user's `ignoreEmptySlots` setting). A skipped slot never appears in `emptySlot` or `unchecked` |
 | `warnings` | list of the scan's errors that did not stop it (e.g. `"compare head: timeout"`; that slot is then not checked) |
 | `time` | `os.time()` when the result was made |
 
 On failure every list is empty.
 
+Version stays 1 in 0.5.1: `skipped` is a new field, and a caller written for 0.5.0 that ignores it still gets correct lists. inveq's own rules decide what counts as a candidate; callers should take the lists as they are and not guess slots themselves.
+
 - **`id` is a Lua number**: the full object id (it exceeds 2^31; format it with `string.format("%.0f", id)`, never `%d`).
 - Each entry is one object. `eqcheck` merges identical items into one line (`a long sword (lvl 10) (24) x2  4001808540, 4002362004`); the API lists each id separately.
-- The lists are exactly what the `eqcheck` report shows: the same settings apply (`minDiff`, `maxPerSlot`, `maxEmpty`, `ignoreSlots`). Items beyond `maxPerSlot` / `maxEmpty` are not listed. An id appears in both lists only if inveq's analysis puts it in both (in practice: not; upgrades are carried items for occupied slots, empty-slot candidates come from the compare table of a sibling slot).
+- The lists are exactly what the `eqcheck` report shows: the same settings apply (`minDiff`, `maxPerSlot`, `maxEmpty`, `ignoreSlots`, `ignoreEmptySlots`, `secondNeedsNoShield`). Items beyond `maxPerSlot` / `maxEmpty` are not listed. An id appears in both lists only if inveq's analysis puts it in both (in practice: not; upgrades are carried items for occupied slots, empty-slot candidates come from the compare table of a sibling slot).
 
 ### Errors
 

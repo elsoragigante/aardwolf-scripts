@@ -150,6 +150,25 @@ end
 
 local function joinSlots(list) return table.concat(list, ", ") end
 
+-- The line for an off-hand slot skipped because of a shield or held item
+-- (0.5.1); nil for slots skipped by ignoreEmptySlots (nothing is printed).
+M.SKIP_TEXT = {
+  shield = "skipped (a shield is worn; dual wield would remove it)",
+  held = "skipped (an item is held; dual wield would remove it)",
+}
+function M.skipText(s)
+  local why = M.SKIP_TEXT[s.reason]
+  if not why then return nil end
+  return s.slot .. ": " .. why
+end
+
+-- Slot number of a keyword (for ordering lines), or a large number.
+local function slotNum(scanResult, slot)
+  local w = scanResult and scanResult.wearable
+  local info = w and w.slots and w.slots[slot]
+  return (info and info.num) or 1000
+end
+
 function M.build(analysis, scanResult, deepResult, config)
   config = config or {}
   local names = M.nameIndex(scanResult)
@@ -158,6 +177,11 @@ function M.build(analysis, scanResult, deepResult, config)
 
   local upgrades = analysis.upgrades or {}
   local empties = analysis.empties or {}
+  local skipLines = {}
+  for _, s in ipairs(analysis.skipped or {}) do
+    local text = M.skipText(s)
+    if text then skipLines[#skipLines + 1] = { text = text, num = slotNum(scanResult, s.slot) } end
+  end
   local fills = 0
   for _, e in ipairs(empties) do fills = fills + #e.candidates end
   if deepResult then
@@ -168,6 +192,7 @@ function M.build(analysis, scanResult, deepResult, config)
 
   if #upgrades == 0 and fills == 0 then
     add({ seg("No upgrades: nothing you carry beats what you wear or fits an empty slot.", C.title) })
+    for _, s in ipairs(skipLines) do add({ seg(s.text, C.note) }) end
   else
     -- Upgrades.
     add({ seg("Upgrades (" .. #upgrades .. ")", C.title) })
@@ -189,10 +214,19 @@ function M.build(analysis, scanResult, deepResult, config)
     end
 
     -- Empty slots.
-    if #empties > 0 or (deepResult and #(deepResult.found or {}) > 0) then
+    if #empties > 0 or #skipLines > 0 or (deepResult and #(deepResult.found or {}) > 0) then
       add({ seg("Empty slots", C.title) })
     end
+    -- Skip lines go where their slot is in slot order.
+    local nextSkip = 1
+    local function skipsBefore(num)
+      while skipLines[nextSkip] and skipLines[nextSkip].num < num do
+        add({ seg("  " .. skipLines[nextSkip].text, C.note) })
+        nextSkip = nextSkip + 1
+      end
+    end
     for _, e in ipairs(empties) do
+      skipsBefore(slotNum(scanResult, e.slots[1]))
       if #e.candidates == 0 then
         add({ seg("  " .. joinSlots(e.slots), C.slot),
           seg(": nothing you carry fits (from compare " .. e.from .. ")", C.note) })
@@ -207,6 +241,7 @@ function M.build(analysis, scanResult, deepResult, config)
         end
       end
     end
+    skipsBefore(math.huge)
     if deepResult then
       for _, f in ipairs(deepResult.found or {}) do
         if #f.items == 0 then
@@ -275,6 +310,10 @@ M.HELP = {
   "  inveq debug on|off    show everything (captured lines, prompts, tags) instead of hiding them",
   "  inveq record <cmd>    send <cmd> and save its raw output to a file",
   "  inveq help            this list",
+  "Dual wield: eqcheck does not suggest weapons for an empty second slot while a shield is",
+  "  worn or an item is held (dual wield removes them; guardians: secondNeedsNoShield = true).",
+  "  Not checked: the second weapon must weigh half of the first or less, and you need the",
+  "  dual wield skill. Never suggest a slot: ignoreEmptySlots = { \"second\" }.",
   "Settings: aard-inveq-data/config.lua in the profile folder (see the README).",
 }
 
