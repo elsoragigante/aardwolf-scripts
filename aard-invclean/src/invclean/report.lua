@@ -173,6 +173,10 @@ local function addGroups(add, groups, indent)
   end
 end
 
+-- For invclean.plan: the Session 1 grouped listing (bag contents).
+M.addGroups = addGroups
+M.seg = seg
+
 function M.build(model, config)
   config = config or {}
   local lines = {}
@@ -216,10 +220,14 @@ end
 M.HELP = {
   "invclean commands (read-only: nothing is sold, dropped or changed):",
   "  invclean              read invdata, keyring data and each container, then print the report",
+  "  invclean deep         also read invdetails for unkept items that need it (cached)",
+  "  invclean plan [all]   dry run: classify every carried item with your rules; 'all' expands every section",
+  "  invclean rules        show the rules file path and what is loaded (creates it from a template)",
+  "  invclean cache [clear] show or clear the invdetails cache",
   "  invclean stop         abort a running scan",
   "  invclean debug on|off show captured lines and echo what is sent and captured",
   "  invclean help         this list",
-  "Settings: aard-invclean-data/config.lua in the profile folder (keyWarnDays, timeout, sendDelay).",
+  "Settings: aard-invclean-data/config.lua in the profile folder (keyWarnDays, timeout, sendDelay, deepDelayMs, deepMax).",
 }
 
 return M

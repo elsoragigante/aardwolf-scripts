@@ -2,9 +2,10 @@
 -- the parsed blocks. Lua 5.1, no Mudlet APIs: the transport is injected.
 -- Adapted from aard-inveq (inveq.scan).
 --
--- SESSION 1 IS READ-ONLY. Every command goes through Scanner:sendSafe, which
--- refuses anything but the commands in M.ALLOWED (invdata, invdata <id>,
--- keyring data). tests/test_safety.lua fails if any other command is sent.
+-- READ-ONLY (Sessions 1 and 2). Every command goes through Scanner:sendSafe,
+-- which refuses anything but the commands in M.ALLOWED (invdata,
+-- invdata <id>, keyring data, invdetails <id>). tests/test_safety.lua fails
+-- if any other command is sent.
 --
 --   local scanner = scan.new{
 --     send        = function(cmd) end,                  -- send one game command
@@ -16,6 +17,7 @@
 --   }
 --   scanner:feed(line)          -- every incoming line; returns consumed, hide
 --   scanner:scan(function(result) end)
+--   scanner:deep(items, { onItem = function(item, details) end }, function(result) end)
 --   scanner:stop()
 --
 -- Steps, each waiting for the previous block to finish:
@@ -32,14 +34,22 @@
 --   errors     = { "keyring data: timeout", ... },
 --   sent       = { "invdata", "keyring data", ... },
 -- }
+-- Deep scan (scanner:deep): `invdetails <id>` for each item given, one at a
+-- time, at least config.deepDelayMs apart. Each reply's header id must match
+-- the item; a timeout or a mismatch ends the deep scan (status "timeout" /
+-- "failed") so replies can never be attributed to the wrong item.
+--   result = { status = "ok"|"timeout"|"failed"|"stopped", total, fetched,
+--              errors = { ... }, sent = { ... } }
 local capture = require("invclean.capture")
+local invdetails = require("invclean.invdetails")
+local util = require("invclean.util")
 local itemdata = require("invclean.itemdata")
 local defaults = require("invclean.config")
 
 local M = {}
 
--- The only commands this package may send (Session 1: read-only).
-M.ALLOWED = { "^invdata$", "^invdata %d+$", "^keyring data$" }
+-- The only commands this package may send (all read-only).
+M.ALLOWED = { "^invdata$", "^invdata %d+$", "^keyring data$", "^invdetails %d+$" }
 
 function M.isAllowed(cmd)
   if type(cmd) ~= "string" then return false end
@@ -163,8 +173,9 @@ function Scanner:request(run, kind, cmd, meta, cb)
     end
   end
   local wait = 0
+  local delay = (meta and meta.delay) or cfg.sendDelay
   if self.lastSend then
-    wait = self.lastSend + cfg.sendDelay - self.clock()
+    wait = self.lastSend + delay - self.clock()
   end
   if wait > 0 then
     self:startTimer(wait, go)
@@ -232,6 +243,46 @@ function Scanner:scan(onDone)
     end
     stepKeyring()
   end)
+  return true
+end
+
+-- Start a deep scan of `items` (invdata rows). opts.onItem(item, details)
+-- runs for each item read, so a stopped scan keeps what it got.
+function Scanner:deep(items, opts, onDone)
+  if self.run then return false, "a scan is already running" end
+  if self.capture:isPending() then return false, "another capture is pending" end
+  opts = opts or {}
+  local delay = (tonumber(self.config.deepDelayMs) or 150) / 1000
+  local result = { total = #items, fetched = 0, errors = {}, sent = {} }
+  local run = { result = result, onDone = onDone }
+  self.run = run
+
+  local function step(i)
+    local item = items[i]
+    if not item then return self:finishJob(run, "ok") end
+    local cmd = "invdetails " .. string.format("%.0f", item.id)
+    self:request(run, "invdetails", cmd, { delay = delay }, function(r)
+      if r.status ~= "ok" then
+        result.errors[#result.errors + 1] = cmd .. ": " .. r.status
+        return self:finishJob(run, r.status == "timeout" and "timeout" or "failed")
+      end
+      local body = {}
+      for _, l in ipairs(r.lines or {}) do
+        local t = util.trim(l)
+        if t ~= "{invdetails}" and t ~= "{/invdetails}" then body[#body + 1] = t end
+      end
+      local details = invdetails.parseBlock(body)
+      if details.id ~= item.id then
+        result.errors[#result.errors + 1] = cmd .. ": reply was for "
+          .. (details.id and string.format("%.0f", details.id) or "no header")
+        return self:finishJob(run, "failed")
+      end
+      result.fetched = result.fetched + 1
+      if opts.onItem then opts.onItem(item, details) end
+      step(i + 1)
+    end)
+  end
+  step(1)
   return true
 end
 

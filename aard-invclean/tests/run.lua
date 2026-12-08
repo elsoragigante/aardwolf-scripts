@@ -20,8 +20,12 @@ local files = {
   "test_capture",
   "test_scan",
   "test_report",
+  "test_rules",
+  "test_classify",
+  "test_plan",
   "test_safety",
   "test_glue",
+
   "test_build",
 }
 for _, name in ipairs(files) do

@@ -17,13 +17,20 @@ M.promptPattern = "^%[%d+/%d+hp .-%] >"
 -- Keys with less time left than this many days are highlighted in the report.
 M.keyWarnDays = 3
 
+-- Deep scan: milliseconds to wait between two invdetails commands.
+M.deepDelayMs = 150
+
+-- Deep scan: at most this many invdetails commands per run. Rerunning
+-- continues (cached items are skipped).
+M.deepMax = 80
+
 -- Name of the installed Mudlet package (config.lua `mpackage`).
 M.packageName = "aard-invclean"
 
 -- Keys the override file may set, and their Lua types.
 M.TYPES = {
   timeout = "number", sendDelay = "number", promptPattern = "string",
-  keyWarnDays = "number",
+  keyWarnDays = "number", deepDelayMs = "number", deepMax = "number",
 }
 
 -- Copy known keys of `overrides` into `cfg`. Returns a list of warnings for

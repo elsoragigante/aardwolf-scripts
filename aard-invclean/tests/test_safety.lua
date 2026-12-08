@@ -1,6 +1,6 @@
--- Session 1 is read-only: no command but invdata, invdata <id> and keyring
--- data may ever be sent. These tests fail if any other command string is sent
--- by the scanner or the package script.
+-- The package is read-only: no command but invdata, invdata <id>, keyring
+-- data and invdetails <id> may ever be sent. These tests fail if any other
+-- command string is sent by the scanner or the package script.
 local T = require("testlib")
 local scan = require("invclean.scan")
 local packager = require("packager")
@@ -13,18 +13,22 @@ local function allowedOnly(c, sent, label)
   c.truthy(#sent > 0, label .. ": something was sent")
   for _, cmd in ipairs(sent) do
     local ok = cmd == "invdata" or cmd == "keyring data" or string.find(cmd, "^invdata %d+$") ~= nil
+      or string.find(cmd, "^invdetails %d+$") ~= nil
     c.truthy(ok, label .. ": unexpected command sent: " .. tostring(cmd))
   end
 end
 
-T.test("isAllowed: only the three read commands", function(c)
-  for _, cmd in ipairs({ "invdata", "invdata 3887193971", "keyring data" }) do
+T.test("isAllowed: exactly the four read commands", function(c)
+  c.eq(scan.ALLOWED, { "^invdata$", "^invdata %d+$", "^keyring data$", "^invdetails %d+$" })
+  for _, cmd in ipairs({ "invdata", "invdata 3887193971", "keyring data", "invdetails 4001833296" }) do
     c.eq(scan.isAllowed(cmd), true, cmd)
   end
   for _, cmd in ipairs({ "sell all", "sell boots", "drop boots", "sacrifice boots", "sac boots",
     "destroy boots", "keep bag", "unkeep bag", "get all bag", "put all bag", "give x bob",
     "junk boots", "invdata; sell all", "invdata\nsell all", "invdata 1 sell", "keyring get key",
-    "keyring data x", " invdata", "invdata ", "invdetails 1", "eqdata", "", nil, 42 }) do
+    "keyring data x", " invdata", "invdata ", "eqdata", "", nil, 42,
+    "invdetails", "invdetails ", "invdetails x", "invdetails 1;sell all", "invdetails 1\nsell all",
+    "invdetails 1 2", "invdetails -1", "invdetails boots", "sell 4001833296", "drop 4001833296" }) do
     c.eq(scan.isAllowed(cmd), false, tostring(cmd))
   end
 end)
@@ -56,6 +60,7 @@ T.test("a full scan (with stray mutating text in the replies) sends only read co
 end)
 
 T.test("the package script sends only read commands, whatever the user types", function(c)
+  os.execute('rm -rf "' .. T.root .. '/build/test-home-safety"')
   local fm = fakemudlet.new{ home = T.root .. "/build/test-home-safety", responses = {
     ["invdata"] = T.fixture("01_batch_listing.txt") .. "\n" .. PROMPT,
     ["keyring data"] = T.fixture("01_batch_listing.txt") .. "\n" .. PROMPT,
@@ -63,7 +68,9 @@ T.test("the package script sends only read commands, whatever the user types", f
   } }
   fm:load(packager.script(T.root, "test"))
   for _, cmd in ipairs({ "invclean help", "invclean debug on", "invclean", "invclean sell all",
-    "invclean drop", "invclean keep", "invclean debug off", "invclean", "invclean stop", "invclean raw" }) do
+    "invclean drop", "invclean keep", "invclean debug off", "invclean", "invclean stop", "invclean raw",
+    "invclean rules", "invclean cache", "invclean deep", "invclean plan", "invclean plan all",
+    "invclean plan sell", "invclean cache clear", "invclean deep sell all" }) do
     fm:input(cmd)
     fm:run()
   end
@@ -72,7 +79,32 @@ T.test("the package script sends only read commands, whatever the user types", f
   end
   fm:run()
   allowedOnly(c, fm.sent, "package")
-  c.eq(#fm.sent, 6, "two scans of three commands")
+  -- Fixture 01 holds only kept, protected and consumable items: no invdetails.
+  for _, cmd in ipairs(fm.sent) do
+    c.eq(string.find(cmd, "^invdetails"), nil, "nothing in fixture 01 needs details")
+  end
+end)
+
+T.test("the plan path sends only read commands (fixture 04 inventory, every loot item)", function(c)
+  os.execute('rm -rf "' .. T.root .. '/build/test-home-safety2"')
+  local responses = {
+    ["invdata"] = T.fixture("04_post_hunt_listing.txt") .. "\n" .. PROMPT,
+    ["keyring data"] = T.fixture("01_batch_listing.txt") .. "\n" .. PROMPT,
+    ["invdata 3887193971"] = T.fixture("02_batch_details.txt") .. "\n" .. PROMPT,
+  }
+  -- Every reply carries stray mutating text too.
+  for id, block in pairs(require("fixturedata").blocks("05_loot_invdetails.txt")) do
+    responses["invdetails " .. string.format("%.0f", id)] = "You sell a bright red ball to Xena for 1 gold.\n"
+      .. PROMPT .. block .. "\n" .. PROMPT
+  end
+  local fm = fakemudlet.new{ home = T.root .. "/build/test-home-safety2", responses = responses }
+  fm:load(packager.script(T.root, "test"))
+  fm.env.invclean.config.deepMax = 100
+  fm:input("invclean plan all")
+  fm:run()
+  allowedOnly(c, fm.sent, "plan")
+  local text = table.concat(fm.echoed)
+  c.truthy(string.find(text, "Dry run: nothing was sent except read-only commands.", 1, true), "plan printed")
 end)
 
 -- Source check: the only send() calls are the scanner's transport (main.lua)

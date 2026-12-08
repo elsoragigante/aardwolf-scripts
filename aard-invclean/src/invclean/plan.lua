@@ -1,0 +1,210 @@
+-- invclean.plan: the dry-run plan. Lua 5.1, no Mudlet APIs.
+--
+--   plan.select(inventory, rules, cache, max)
+--       -> { fetch = { item, ... }, needed, cached, left }
+--          which top-level items need `invdetails`, minus the cached ones,
+--          capped at `max` (left = how many were not taken)
+--   plan.model(scan, opts) -> data model (tested directly)
+--       opts = { rules, lookup = function(item) -> details or nil,
+--                level = character level or nil, deepNotes = { "...", ... } }
+--   plan.build(model, { all = bool }) -> colored lines (invclean.report style)
+--
+-- Only top-level inventory items are classified. Items inside containers are
+-- listed (Session 1 style) under "In bags (not planned)"; keys are counted.
+-- The plan never suggests a game command.
+local classify = require("invclean.classify")
+local rulesmod = require("invclean.rules")
+local report = require("invclean.report")
+local itemdata = require("invclean.itemdata")
+
+local M = {}
+
+function M.select(inventory, rules, cache, max)
+  local out = { fetch = {}, needed = 0, cached = 0, left = 0 }
+  for _, item in ipairs(inventory or {}) do
+    if classify.needsDetails(item, rules) then
+      out.needed = out.needed + 1
+      if cache and cache:get(item) then
+        out.cached = out.cached + 1
+      elseif max == nil or #out.fetch < max then
+        out.fetch[#out.fetch + 1] = item
+      else
+        out.left = out.left + 1
+      end
+    end
+  end
+  return out
+end
+
+-- Sections in report order. `summary` sections print one line unless `all`.
+M.SECTIONS = {
+  { cat = "SELL", title = "SELL" },
+  { cat = "DISPOSE", title = "DISPOSE (drop + sacrifice later)" },
+  { cat = "OWNED", title = "OWNED (needs destroy)" },
+  { cat = "GEAR", title = "GEAR (compare with eqcheck first)" },
+  { cat = "REVIEW", title = "REVIEW" },
+  { cat = "UNKNOWN", title = "UNKNOWN" },
+  { cat = "CONSUMABLE", title = "CONSUMABLE", summary = true },
+  { cat = "PROTECTED", title = "PROTECTED", summary = true },
+  { cat = "KEPT", title = "KEPT", summary = true },
+}
+
+M.SUMMARY_NAMES = 3
+
+-- The fields shown for an entry in each category; entries whose shown
+-- fields are all equal collapse into one with a count ("x2").
+local function entryFor(cat, item, details, verdict, level)
+  local e = { name = item.name, reason = verdict.reason, count = 1, ids = { item.id } }
+  if cat == "SELL" then
+    e.level = item.level
+    e.value = details and details.value
+  elseif cat == "OWNED" then
+    e.owner = details and details.owner
+  elseif cat == "GEAR" then
+    e.wearloc = details and details.wearloc
+    e.level = item.level
+    e.score = details and details.score
+    e.above = (level ~= nil and item.level ~= nil and item.level > level) or nil
+  elseif cat == "REVIEW" then
+    e.typeName = item.typeName or itemdata.typeName(item.type)
+  end
+  return e
+end
+
+local function collapseKey(e)
+  return table.concat({ e.name, tostring(e.level), tostring(e.value), tostring(e.owner),
+    tostring(e.wearloc), tostring(e.score), tostring(e.above), tostring(e.typeName),
+    tostring(e.reason) }, "\0")
+end
+
+function M.model(scan, opts)
+  opts = opts or {}
+  local rules = opts.rules or rulesmod.defaults()
+  local lookup = opts.lookup or function() return nil end
+  local model = { status = scan and scan.status, sections = {}, counts = {}, errors = {},
+    notes = {}, bags = { count = 0, groups = {} }, keys = 0, level = opts.level }
+  local index = {}
+  for _, cat in ipairs(classify.CATEGORIES) do
+    model.sections[cat] = {}
+    model.counts[cat] = 0
+    index[cat] = {}
+  end
+  if not scan then return model end
+  for _, e in ipairs(scan.errors or {}) do model.errors[#model.errors + 1] = e end
+  for _, n in ipairs(opts.deepNotes or {}) do model.notes[#model.notes + 1] = n end
+
+  for _, item in ipairs(scan.inventory or {}) do
+    local details = lookup(item)
+    local verdict = classify.classify(item, details, rules)
+    local cat = verdict.category
+    local e = entryFor(cat, item, details, verdict, opts.level)
+    local k = collapseKey(e)
+    local existing = index[cat][k]
+    if existing then
+      existing.count = existing.count + 1
+      existing.ids[#existing.ids + 1] = item.id
+    else
+      index[cat][k] = e
+      local list = model.sections[cat]
+      list[#list + 1] = e
+    end
+    model.counts[cat] = model.counts[cat] + 1
+  end
+
+  local inBags = {}
+  for _, c in ipairs(scan.containers or {}) do
+    for _, item in ipairs(c.items or {}) do inBags[#inBags + 1] = item end
+  end
+  model.bags.count = #inBags
+  model.bags.groups = report.group(inBags, nil)
+  model.keys = #(scan.keys or {})
+  return model
+end
+
+---------------------------------------------------------------------------
+-- Console lines.
+
+M.COLORS = {
+  title = "white", section = "cyan", item = "green", count = "yellow", note = "grey",
+  warn = "red", value = "yellow",
+}
+local C = M.COLORS
+local seg = report.seg
+
+local function nameSegs(e)
+  local line = { seg("  " .. e.name, C.item) }
+  if e.count > 1 then line[#line + 1] = seg(" x" .. e.count, C.count) end
+  return line
+end
+
+local function entryLine(cat, e)
+  local line = nameSegs(e)
+  local function add(text, color) line[#line + 1] = seg(text, color or C.note) end
+  if cat == "SELL" then
+    add("  lvl " .. tostring(e.level))
+    add("  list value " .. (e.value and tostring(e.value) or "?"), C.value)
+    add("  (" .. e.reason .. ")")
+  elseif cat == "OWNED" then
+    add("  owner " .. tostring(e.owner))
+  elseif cat == "GEAR" then
+    add("  " .. (e.wearloc or "?"))
+    add("  lvl " .. tostring(e.level))
+    add("  score " .. (e.score and tostring(e.score) or "?"))
+    if e.above then add("  (above your level)", C.warn) end
+  elseif cat == "REVIEW" then
+    add("  " .. tostring(e.typeName))
+  else
+    add("  (" .. e.reason .. ")")
+  end
+  return line
+end
+
+local function shortName(e)
+  return e.name .. (e.count > 1 and (" x" .. e.count) or "")
+end
+
+function M.build(model, opts)
+  opts = opts or {}
+  local lines = {}
+  local function add(line) lines[#lines + 1] = line end
+  add({ seg("invclean plan (dry run)", C.title) })
+  if model.status ~= "ok" then add({ seg("scan " .. tostring(model.status), C.warn) }) end
+
+  for _, s in ipairs(M.SECTIONS) do
+    local list = model.sections[s.cat] or {}
+    local header = s.title .. " (" .. (model.counts[s.cat] or 0) .. ")"
+    if s.summary and not opts.all then
+      local line = { seg(header, C.section) }
+      if #list > 0 then
+        local names = {}
+        for i = 1, math.min(#list, M.SUMMARY_NAMES) do names[#names + 1] = shortName(list[i]) end
+        local text = ": " .. table.concat(names, ", ")
+        if #list > M.SUMMARY_NAMES then text = text .. ", ..." end
+        line[#line + 1] = seg(text, C.note)
+      end
+      add(line)
+    else
+      add({ seg(header, C.section) })
+      for _, e in ipairs(list) do add(entryLine(s.cat, e)) end
+    end
+  end
+
+  add({ seg("In bags (not planned): " .. model.bags.count .. " item"
+    .. (model.bags.count == 1 and "" or "s"), C.section) })
+  report.addGroups(add, model.bags.groups, "  ")
+  add({ seg("Keys on the keyring (not planned): " .. model.keys, C.section) })
+
+  for _, n in ipairs(model.notes) do add({ seg("note: " .. n, C.warn) }) end
+  for _, e in ipairs(model.errors) do add({ seg("error: " .. e, C.warn) }) end
+  local parts = {}
+  for _, s in ipairs(M.SECTIONS) do
+    parts[#parts + 1] = s.cat .. " " .. (model.counts[s.cat] or 0)
+  end
+  add({ seg("Totals: " .. table.concat(parts, ", "), C.title) })
+  add({ seg("Dry run: nothing was sent except read-only commands.", C.title) })
+  return lines
+end
+
+M.plain = report.plain
+
+return M

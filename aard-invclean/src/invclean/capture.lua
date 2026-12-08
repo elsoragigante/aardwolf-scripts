@@ -11,6 +11,8 @@
 --   invdata   {invdata} ... {/invdata}, or with meta.containerId
 --             {invdata <id>} ... {/invdata}
 --   keyring   {keyring} ... {/keyring}
+--   invdetails {invdetails} ... {/invdetails}: tag lines only ({invheader},
+--             {statmod}, ...); `items` stays empty, the caller parses `lines`
 -- The opening tag may follow a prompt on the same line ("[...] > {keyring}").
 --
 --   local m = capture.new{ clock = os.time, promptPattern = config.promptPattern }
@@ -27,7 +29,7 @@ local util = require("invclean.util")
 
 local M = {}
 
-M.KINDS = { invdata = true, keyring = true }
+M.KINDS = { invdata = true, keyring = true, invdetails = true }
 M.DEFAULT_PROMPT = util.PROMPT_PATTERN
 M.DEFAULT_TIMEOUT = 5
 
@@ -133,6 +135,11 @@ local function step(req, body)
     return "skip"
   end
   if tag and tag.closing and tag.kind == req.kind then return "end" end
+  if req.kind == "invdetails" then
+    -- {invheader}..., {statmod}..., any other tag line; never untagged text.
+    if string.find(util.trim(body), "^{[%w_]+}") then return "take" end
+    return "skip"
+  end
   local item = itemdata.parseLine(body, req.containerId)
   if item then
     req.items[#req.items + 1] = item
