@@ -32,7 +32,6 @@ M.ROWS = {
   "4100000015,,@YAylorian @CAcademy @Wtraining boots@w,1,7,0,-1,-1",
   "4100000016,,a gilded helm,40,7,0,-1,-1",
   "4100000017,,a mystery box,5,6,0,-1,-1",
-  "4100000018,,suit pants,34,7,0,-1,-1",
   "4100000019,H,@YAcademy Healing Potion@w,1,8,0,-1,-1",
   "4100000024,GH,@RVladia's @WShopping Bag@w,1,11,0,-1,-1",
   "4100000025,NK,Daily Blessing Reset Token,1,6,1,-1,-1",
@@ -40,6 +39,7 @@ M.ROWS = {
   "4100000027,,a held orb,10,6,0,-1,-1",
   "4100000028,,a fishing permit,10,10,0,-1,-1",
   "4100000029,,a silver ring,12,6,0,-1,-1",
+  "4100000018,,suit pants,34,7,0,-1,-1",   -- no invdetails reply: last, so a deep scan timeout ends here
 }
 M.BAG_ROWS = { "4100000031,,a lost earring,5,6,0,-1,-1" }
 

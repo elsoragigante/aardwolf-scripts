@@ -232,6 +232,9 @@ end
 function invclean.onLine()
   local current = line
   local consumed, hide = false, false
+  -- Decided before the scanner sees the line: an action started by a scan
+  -- that ends on this very line must not take the line as its reply.
+  local executorWaiting = invclean.executor:wantsLines()
   if invclean.scanner:wantsLines() then
     consumed, hide = invclean.scanner:feed(current)
   end
@@ -243,7 +246,7 @@ function invclean.onLine()
     promptPattern = config.promptPattern,
   })
   -- Action replies are watched, never hidden.
-  if invclean.executor:wantsLines() then invclean.executor:feed(current) end
+  if executorWaiting and invclean.executor:wantsLines() then invclean.executor:feed(current) end
   if action == "delete" then
     deleteLine()
   elseif action == "strip" then
@@ -380,6 +383,12 @@ end
 -- opts.onFail(): runs when the scan stops, fails or cannot start.
 local function scanThen(startText, fn, opts)
   opts = opts or {}
+  if invclean.executor:isRunning() then
+    local out = opts.later and sayLater or say
+    out("actions are running (invclean stop aborts); nothing else is sent meanwhile")
+    if opts.onFail then opts.onFail() end
+    return
+  end
   local ok, why = invclean.scanner:scan(function(result)
     invclean.lastScan = result
     if result.status == "stopped" then
@@ -489,8 +498,11 @@ local function endActions()
   if invclean then invclean.actionActive = false end
 end
 
+-- Plain lines as one block (no "[invclean]" on each line).
 local function sayLines(lines)
-  for _, l in ipairs(lines) do sayLater(l) end
+  local block = {}
+  for _, l in ipairs(lines) do block[#block + 1] = { { text = l } } end
+  sayLater(block)
 end
 
 -- Run steps through the executor, then summarise and verify with a fresh scan.
@@ -580,10 +592,13 @@ function invclean.prepare(kind)
   local rules, msgs = loadRules()
   for _, m in ipairs(msgs) do say(m) end
   scanThen("reading the inventory for the " .. kind .. " batch (read-only)", function(result)
-    local p, why = actions.prepare(kind, result, ctxFor(rules), clock())
-    if not p then return sayLater(why .. ". Nothing sent.") end
-    invclean.pending = p
-    sayLater(actions.confirmLines(p))
+    runDeep(result, rules, function(_, _, notes)
+      for _, n in ipairs(notes) do sayLater("note: " .. n) end
+      local p, why = actions.prepare(kind, result, ctxFor(rules), clock())
+      if not p then return sayLater(why .. ". Nothing sent.") end
+      invclean.pending = p
+      sayLater(actions.confirmLines(p))
+    end)
   end, { skipPending = true })
 end
 
@@ -645,6 +660,9 @@ function invclean.refusedInfo(rest)
 end
 
 function invclean.start()
+  if invclean.executor:isRunning() then
+    return say("actions are running (invclean stop aborts); nothing else is sent meanwhile")
+  end
   local ok, why = invclean.scanner:scan(function(result)
     invclean.lastScan = result
     if result.status == "stopped" then

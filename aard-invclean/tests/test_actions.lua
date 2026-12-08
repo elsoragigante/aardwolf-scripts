@@ -211,7 +211,7 @@ T.test("revalidate: ok, missing, renamed, re-levelled, retyped, now kept, now in
   c.truthy(string.find(why, "owned", 1, true), why)
   d[ID.ball] = nil
   r, why = actions.revalidate("sell", target, s, W.ctx{ details = d })
-  c.truthy(r == nil and string.find(why, "no details", 1, true), tostring(why))
+  c.truthy(r == nil and string.find(why, "UNKNOWN", 1, true), tostring(why))
   r, why = actions.revalidate("sell", target, s, W.ctx{ refused = { ["4100000011"] = true } })
   c.truthy(r == nil and string.find(why, "DISPOSE", 1, true), tostring(why))
 end)

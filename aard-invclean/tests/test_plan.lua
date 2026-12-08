@@ -194,3 +194,67 @@ T.test("plan: no command suggestions, no raw tags", function(c)
     c.eq(string.find(text, bad, 1, true), nil, bad)
   end
 end)
+
+-- Session 3: the plan with links. Links are segments with `link`; plain()
+-- shows them as their label ([keep], [sell these 1]).
+local W = require("actionworld")
+
+local GOLDEN_LINKS = {
+  "invclean plan (dry run)",
+  "SELL (1) [sell these 1]",
+  "  a bright red ball  lvl 3  list value 3  (sellTypes Trash) [keep]",
+  "DISPOSE (drop + sacrifice) (2) [dispose these 2]",
+  "  Aylorian Academy training boots  (nosell) [keep]",
+  "  a mystery box  (value 0) [keep]",
+  "OWNED (needs destroy, by hand only) (1)",
+  "  a gilded helm  owner Someone",
+  "GEAR (compare with eqcheck first) (2)",
+  "  a businesslike skirt x2  legs  lvl 22  score 10 [keep] [sell]",
+  "REVIEW (1)",
+  "  a silver ring  Treasure [keep] [sell]",
+  "UNKNOWN (1)",
+  "  suit pants  (no details) [keep]",
+  "CONSUMABLE (1): Academy Healing Potion",
+  "PROTECTED (4): Vladia's Shopping Bag, a rare gem, a held orb, ...",
+  "KEPT (1): Daily Blessing Reset Token",
+  "In bags (not planned): 1 item",
+  "  Treasure (1)",
+  "    a lost earring lvl 5",
+  "Keys on the keyring (not planned): 0",
+  "Totals: SELL 1, DISPOSE 2, OWNED 1, GEAR 2, REVIEW 1, UNKNOWN 1, CONSUMABLE 1, PROTECTED 4, KEPT 1",
+  "Dry run: nothing was sent except read-only commands.",
+  "Links act only when clicked; [sell these]/[dispose these] ask for confirmation first.",
+}
+
+local function linkModel(ctx)
+  ctx = ctx or W.ctx()
+  return plan.model(W.scan(), { rules = ctx.rules, lookup = ctx.lookup, level = 28, refused = ctx.refused })
+end
+
+T.test("plan with links: golden text", function(c)
+  c.eq(stripCodes(plan.plain(plan.build(linkModel(), { links = true }))), GOLDEN_LINKS)
+  -- Without links (and in Session 2 callers) the plan has none.
+  local text = table.concat(plan.plain(plan.build(linkModel())), "\n")
+  c.eq(string.find(text, "[", 1, true), nil)
+end)
+
+T.test("plan with links: targets, one item per link, none for OWNED/PROTECTED/CONSUMABLE/KEPT", function(c)
+  local model = linkModel()
+  local links = {}
+  for _, line in ipairs(plan.build(model, { links = true, all = true })) do
+    for _, sg in ipairs(line) do
+      if sg.link then
+        links[#links + 1] = sg.link.batch and ("batch " .. sg.link.batch) or (sg.link.kind .. " " .. sg.link.id)
+      end
+    end
+  end
+  c.eq(links, { "batch sell", "keep 4100000011", "batch dispose", "keep 4100000015", "keep 4100000017",
+    "keep 4100000012", "sell 4100000012", "keep 4100000029", "sell 4100000029", "keep 4100000018" })
+  c.eq(model.batch, { sell = 1, dispose = 2 })
+  c.eq(model.index["4100000016"].name, "a gilded helm", "index holds every top-level item")
+  c.eq(model.index["4100000031"], nil, "never bag contents")
+  -- A shop refusal moves the ball: DISPOSE header counts it, its line keeps only [keep].
+  local text = table.concat(stripCodes(plan.plain(plan.build(linkModel(W.ctx{ refused = { ["4100000011"] = true } }),
+    { links = true }))), "\n")
+  c.truthy(string.find(text, "SELL (0)\nDISPOSE (drop + sacrifice) (3) [dispose these 3]\n  a bright red ball  (shop refused) [keep]\n", 1, true), text)
+end)

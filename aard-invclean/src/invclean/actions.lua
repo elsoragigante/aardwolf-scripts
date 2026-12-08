@@ -96,10 +96,10 @@ function M.check(kind, item, details, verdict)
   if isKept(item) or cat == "KEPT" then return false, "kept" end
   if kind == "keep" then return true end
 
-  if not details then return false, "no details (run invclean plan first)" end
   if cat == "PROTECTED" or cat == "CONSUMABLE" or cat == "UNKNOWN" then
     return false, string.lower(tostring(cat))
   end
+  if not details then return false, "no details (run invclean plan first)" end
   if item.unique == 1 then return false, "unique" end
   if flag(details, "held") then return false, "held" end
   local nosell = flag(details, "nosell")
