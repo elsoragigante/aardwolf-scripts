@@ -45,6 +45,21 @@ Observed facts:
   has the same shape as a rewarded sacrifice of an item (aard-invclean fixtures 12, 13): a reply parser for a
   mutating `sacrifice` must match the item NAME, not just the sentence shape.
 
+## mudlet_01_session_a_checklist.txt
+
+The Mudlet console (not raw game output: the package hid the tags and blocks) of aard-scripts 0.1.0 installed next to
+aard-inveq and aard-invclean: `eqcheck`, `invclean plan`, `aard status`, `aard scan`, `aard invmon on/status`,
+`uneq shield` / `wear shield`, `aard events`, `aard status`, `aard verify`, `aard invmon off`.
+
+Observed facts:
+
+- The auto-invmon notice appeared at the first prompt; eqcheck and invclean plan behaved as before, no raw tags.
+- The scan left one bare prompt per read after the first: each opening tag arrives on the previous prompt's line
+  (`[...] > {eqdata}`) and 0.1.0 cut only the tag. Fixed in 0.1.1 (the whole line goes while our read runs).
+- `uneq` / `wear`: both tag lines hidden, both messages kept; `aard events` lists `1 removed` and `2 worn` at wear-loc 23.
+- This character's item name really contains brackets: `[[a make-shift shield]]`.
+- `aard verify` right after: no drift. GMCP level 34 was read at install (generation 1, gear generation 1).
+
 ## Copied from the older packages
 
 Copied unchanged (same file names and numbering) so aard-scripts never reads another package's folder.

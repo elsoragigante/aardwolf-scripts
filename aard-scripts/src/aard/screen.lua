@@ -55,7 +55,12 @@ function M.decide(line, opts)
   if opts.consumed then
     if not hasPrompt and opts.hide then return { action = "delete", texts = {} } end
     local b = util.trim(body)
-    if hasPrompt and M.isBlockTag(b) then return { action = "strip", texts = { b } } end
+    if hasPrompt and M.isBlockTag(b) then
+      -- "[...] > {eqdata}": during our own read the prompt is as much noise
+      -- as a bare prompt (seen in Mudlet: one leftover prompt per read).
+      if opts.busy then return { action = "delete", texts = {} } end
+      return { action = "strip", texts = { b } }
+    end
     return keep
   end
 

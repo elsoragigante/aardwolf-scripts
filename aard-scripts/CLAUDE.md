@@ -4,7 +4,7 @@
 The user wants ONE package, aard-scripts, with a shared core plus the features of aard-inveq and aard-invclean, so a single inventory model (one scan, kept current by the game's invmon events) serves everything. aard-baseui stays a separate package. The migration is staged; the existing packages keep working untouched until their features have moved.
 
 ## Roadmap
-- **Session A (0.1.0, done; not yet run in Mudlet):** core + inventory model + invmon event handling + seeding scan + verify/drift check. No user-facing features beyond help/status/scan/verify/invmon/events/stop/debug.
+- **Session A (0.1.0-0.1.1, done):** 0.1.0 run once in Mudlet (fixtures/mudlet_01): install next to the old packages, scan, invmon on/off, remove/wear events, verify without drift; 0.1.1 hides the prompt that carries our block tag during a read. Still open: docs/mudlet.md checklist. core + inventory model + invmon event handling + seeding scan + verify/drift check. No user-facing features beyond help/status/scan/verify/invmon/events/stop/debug.
 - **Session B:** move aard-inveq's features onto the model (analysis cached by `gearGeneration`; the `compare` commands remain because the server applies wearability rules).
 - **Session C:** move aard-invclean onto the model (plan from the model; ONE verify read before every mutating action); migrate marks/cache/rules/config from `aard-invclean-data/` and `aard-inveq-data/`.
 - **Session D:** retire the old packages, a build-all tool, docs.

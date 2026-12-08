@@ -1,6 +1,6 @@
 # Mudlet: APIs used, install, manual test
 
-aard-scripts uses the same Mudlet APIs as aard-invclean, in the same way (the glue in `mudlet/main.lua` is adapted from it), plus three event names. Those APIs were checked against the Mudlet wiki and source for aard-inveq (`../aard-inveq/docs/mudlet.md` has the citations) and run in Mudlet by the older packages. **aard-scripts itself has not been run in Mudlet yet.**
+aard-scripts uses the same Mudlet APIs as aard-invclean, in the same way (the glue in `mudlet/main.lua` is adapted from it), plus three event names. Those APIs were checked against the Mudlet wiki and source for aard-inveq (`../aard-inveq/docs/mudlet.md` has the citations) and run in Mudlet by the older packages. **0.1.0 was run in Mudlet once (fixtures/mudlet_01_session_a_checklist.txt): checklist steps 1-3, 5, part of 6 (remove/wear only), 7 and invmon off passed; the leftover prompts it showed during `aard scan` are fixed in 0.1.1.** Not yet run: `selectString`/`replace` on a line with other text, `sysDisconnectionEvent`, uninstall.
 
 ## What the package contains
 
@@ -37,7 +37,9 @@ writes `aard-scripts/build/aard-scripts.mpackage`. Version: `VERSION` in `tools/
 - **Upgrade:** uninstall, then install the new file. `aard-scripts-data/` survives.
 - **Uninstall:** Package Manager → Uninstall. If the package had turned invmon on, it sends `invmon` once (you see `You will no longer see inventory update tags.`), so tags never reach the screen without the trigger that hides them.
 
-## Manual checklist (not yet done)
+## Manual checklist
+
+Done in 0.1.0 (mudlet_01): 1, 2, 3, 5, 6 for remove/wear, 7, `aard invmon off`. Still open: 4's count comparison with `inv` / `eq` / `keyring list` / `look in bag`, 4's "no prompts left over" (0.1.1), 6 for put/get, keep/unkeep and loot/buy, 8, 10, 11, and whether the error console stayed clean.
 
 1. Install alongside aard-inveq and aard-invclean. Error console clean. With aard-invclean installed, after the first prompt expect one `[aard] invmon not turned on: aard-invclean is installed ...` line.
 2. Check the old packages still work: `eqcheck` and `invclean plan` give their usual output with no raw `{invdata}`/`{eqdata}` lines.

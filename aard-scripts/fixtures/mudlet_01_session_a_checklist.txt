@@ -1,0 +1,111 @@
+eqcheck
+[inveq] eqcheck: scanning
+
+[aard] invmon not turned on: aard-invclean is installed and its keep/sell/dispose stop on {invmon}/{invitem} reply lines. 'aard invmon on' turns it on anyway (turn it off before invclean acts), or set invmonWithInvclean = true.
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+
+eqcheck
+No upgrades: nothing you carry beats what you wear or fits an empty slot.
+second: skipped (a shield is worn; dual wield would remove it)
+Not checked: above (no compare table). Type 'eqcheck deep' to look them up with invdetails.
+Scores use your compare settings (compare set all).
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+
+invclean plan
+[invclean] asking aard-inveq which gear is an upgrade (invclean sends nothing meanwhile)
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+
+[invclean] planning (read-only): reading inventory, keyring, containers and invdetails
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+
+[invclean] deep scan: reading 2 items with invdetails (2 cached)
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+
+invclean plan (read-only)
+[clean up: sell everything eligible]  [dispose marked (0)]
+The loop: [keep] what you want, clean up at a shop (sells only), mark what shops refuse, then dispose of the marked items in one go.
+SELL (0)
+GEAR - inveq upgrade / empty-slot candidates (0)
+  inveq could not check: above
+GEAR (compare with eqcheck first) (2)
+  Fish Bone Belt  waist  lvl 23  score 20 [keep] [mark for disposal]
+  Jagged Bone Spear  wield  lvl 23  score 64 [keep] [mark for disposal]
+REVIEW (0)
+REFUSED (a shop was not interested; another may buy) (0)
+UNKNOWN (no details yet) (0)
+MARKED FOR DISPOSAL (0)
+OWNED (needs destroy, by hand only) (0)
+CONSUMABLE (7): Academy Refresh Potion, (!(Griffon's Blood)!), Master of Riddles, ...
+PROTECTED (7): an odd scroll, a parts bag, a rusted key, ...
+KEPT (1): Master of Riddles
+In bags (not planned): 6 items
+  Treasure (1)
+    an Aardwolf Newbie Guide - Unedited (type read newguide)
+  Trash (3)
+    an entry pass
+    a fishing permit lvl 10
+    a Pet Store Employee ID Card [G]
+  Portal (2)
+    x|| A MAGIC SCHOOL BUS ||x [NGH]
+    Aylorian Academy portal [H]
+Keys on the keyring (not planned): 6
+Totals: SELL 0, GEAR-CANDIDATE 0, GEAR 2, REVIEW 0, REFUSED 0, UNKNOWN 0, MARKED 0, OWNED 0, CONSUMABLE 7, PROTECTED 7, KEPT 1
+Read-only: the plan sent nothing but invdata/keyring/invdetails. Links act only when clicked.
+aard status
+[aard] aard-scripts 0.1.0
+[aard]   model: not scanned yet (aard scan)
+[aard]   items: 0 carried (0 bags), 0 worn, 0 in bags, 0 keys; 0 dirty
+[aard]   invmon: unknown (not set yet); not turned on automatically: aard-invclean is installed
+[aard]   events applied: 0; drifts seen: 0
+[aard]   uncertain: no; needs refresh: no
+[aard]   generation 1, gear generation 1, character level 34
+aard scan
+[aard] scanning: invdata, eqdata, keyring data, then each bag
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+
+[aard] scan done (5 reads): 17 carried (2 bags), 25 worn, 6 in bags, 6 keys
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+aard invmon on
+
+[aard] invmon is on (events keep the model current)
+aard invmon status
+[aard] invmon: on (events keep the model current)
+
+uneq shield
+You stop using [[a make-shift shield]] as a shield.
+
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+wear shield
+You wear [[a make-shift shield]] as a shield.
+
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+aard events
+[aard] last 2 inventory events (oldest first):
+[aard]   16:52:49  1 removed (was worn)       4000542723 wearloc 23 ([[a make-shift shield]]) -> unworn
+[aard]   16:52:52  2 worn                     4000542723 wearloc 23 ([[a make-shift shield]]) -> worn at 23
+
+aard status
+[aard] aard-scripts 0.1.0
+[aard]   model: scanned/verified 58s ago
+[aard]   items: 17 carried (2 bags), 25 worn, 6 in bags, 6 keys; 0 dirty
+[aard]   invmon: on (events keep the model current)
+[aard]   events applied: 2; drifts seen: 0
+[aard]   uncertain: no; needs refresh: no
+[aard]   generation 4, gear generation 4, character level 34
+
+There are few things in this world as breathtaking as the Aylorian skyline at dawn.
+
+aard verify
+[aard] verifying: invdata
+
+[aard] verify: no drift
+[1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] >
+
+aard invmon off
+
+[aard] invmon is off (the model goes stale without events)

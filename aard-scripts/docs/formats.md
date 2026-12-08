@@ -11,7 +11,7 @@ Every fact here comes from a capture in `fixtures/` unless it says otherwise. "S
 
 - Any number of bonus indicators `[*...*] ` can come before the prompt proper (`aard.prompt` skips them, then applies `promptPattern`, default `^%[%d+/%d+hp .-%] >`). Only `[*Daily Blessing*]` has been seen.
 - Output often shares the prompt's line: `[...] > You put Academy Refresh Potion into Vladia's Shopping Bag.`, `[...] > {invdata 3887193971}` (container_01).
-- A line containing the prompt is never deleted; a capture tag on it is cut out (`selectString` + `replace("")`) and the prompt stays.
+- A line containing the prompt is never deleted while it carries other text. A capture tag on it (`[...] > {eqdata}`: in Mudlet every opening tag of a read after the first arrives this way, mudlet_01) deletes the whole line while our own read runs, like a bare prompt; otherwise only the tag is cut out (`selectString` + `replace("")`) and the prompt stays.
 
 ## Data rows (`invdata`, `invdata <id>`, `eqdata`, `keyring data`, `{invitem}`)
 

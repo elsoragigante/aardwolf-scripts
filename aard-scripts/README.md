@@ -2,7 +2,7 @@
 
 One Mudlet package for Aardwolf that will hold the features of aard-inveq and aard-invclean on top of a single shared inventory model: one scan, kept current by the game's `invmon` events, checked by `verify`.
 
-**0.1.0 (Session A) is the core only and is read-only.** It sends nothing but `invdata`, `invdata <id>`, `eqdata`, `keyring data` and `invmon`. The old packages keep working until their features move here (see `CLAUDE.md`, "Roadmap"). Not yet run in Mudlet: `docs/mudlet.md` has the checklist.
+**0.1.x (Session A) is the core only and is read-only.** It sends nothing but `invdata`, `invdata <id>`, `eqdata`, `keyring data` and `invmon`. The old packages keep working until their features move here (see `CLAUDE.md`, "Roadmap"). 0.1.0 was run once in Mudlet (install, scan, invmon, remove/wear, verify); the rest of the checklist is in `docs/mudlet.md`.
 
 ## Commands
 

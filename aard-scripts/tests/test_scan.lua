@@ -137,3 +137,26 @@ T.test("scan refuses while busy; seeding sends only read commands", function(c)
     c.truthy(cmd == "invdata" or cmd == "eqdata" or cmd == "keyring data" or string.find(cmd, "^invdata %d+$"), cmd)
   end
 end)
+
+-- Seen in Mudlet (fixtures/mudlet_01_session_a_checklist.txt): each opening
+-- tag arrives on the previous prompt's line, and 0.1.0 left one bare prompt
+-- per read on screen.
+T.test("a scan leaves no prompt behind when the tags share the prompt's line", function(c)
+  local resp = seed.responses()
+  local glued = {}
+  for cmd, text in pairs(resp) do
+    -- "[...] > {invdata}" as the game sends it, then a final prompt.
+    glued[cmd] = P .. string.gsub(text, "\n\n" .. string.gsub(P, "%p", "%%%0") .. "$", "") .. "\n" .. P
+  end
+  local w = world.new{ responses = glued, config = { autoInvmon = false } }
+  local ok
+  w.engine:scan(function(x) ok = x end)
+  w:run()
+  c.eq(ok, true)
+  local kept = {}
+  for _, s in ipairs(w.screen) do
+    if s.action ~= "delete" then kept[#kept + 1] = s.line end
+  end
+  c.eq(kept, { P }, "only the prompt after the last read stays")
+  c.eq(w.engine.model:counts().carried, 15)
+end)

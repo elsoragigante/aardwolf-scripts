@@ -7,7 +7,7 @@
 local M = {}
 
 M.PACKAGE = "aard-scripts"
-M.VERSION = "0.1.0"
+M.VERSION = "0.1.1"
 M.AUTHOR = "elsoragigante"
 M.DESCRIPTION = "Aardwolf: one shared inventory model (seeding scan, kept current by invmon events, verify with drift log). Session A: read-only core."
 

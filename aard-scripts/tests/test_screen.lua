@@ -60,6 +60,8 @@ T.test("captured rows; a block tag on the prompt line; bare prompts while busy",
   c.eq(decide("3887164451,KH,@CAcademy Refresh Potion@w,1,8,0,-1,-1", { consumed = true, hide = true }).action, "delete")
   c.eq(decide(P .. "{invdata 3887193971}", { consumed = true, hide = false }),
     { action = "strip", texts = { "{invdata 3887193971}" } })
+  c.eq(decide(P .. "{invdata 3887193971}", { consumed = true, hide = false, busy = true }).action, "delete",
+    "during our own read the prompt carrying our tag goes too (seen in Mudlet)")
   c.eq(decide(P, { busy = true }).action, "delete")
   c.eq(decide(P, { busy = false }).action, "keep")
   c.eq(decide("You will now see inventory update tags.", { ownReply = true }).action, "delete")
