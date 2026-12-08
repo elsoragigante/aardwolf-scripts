@@ -113,9 +113,46 @@ return {
 - Loaded in an empty environment. A missing file is an empty cache; a corrupt, hostile or wrong-shaped file is ignored with a one-line warning (the next save rewrites it). Bad entries are dropped one by one.
 - Saved after every deep scan, also a stopped or timed-out one, so a rerun continues. `invclean cache clear` empties it and deletes the file.
 
+## Object ids and the by-id commands (Session 3)
+
+From `help objectid` (quoted by the user, not captured in `fixtures/`): "Every object manipulation command in Aardwolf can use this id instead of the object name." Ids are exact: they cannot be shortened, and `all.<id>` / `2.<id>` do **not** work.
+
+So every action targets one item by its full id, the decimal form of the `invdata` row's first field (`%.0f`; ids exceed 2^31):
+
+| Command | Sent for |
+|---|---|
+| `sell <id>` | sell one item |
+| `keep <id>` | keep one item |
+| `drop <id>` | first half of a disposal |
+| `sacrifice <id>` | second half, only right after "You drop <name>." for the same id |
+
+`<id>` matches `^%d+$`. `invclean.actions.build` is the only code that makes these strings. Never keywords, never `all`.
+
+**ASSUMED, never observed:** that these four commands accept an object id, and that their replies by id are the same texts as by name (the table below). The replies to the by-id forms have not been captured. Every reply that does not match is treated as an error (the queue stops, the lines go to `unknown-replies.txt`), so a different text stops the package instead of being misread.
+
+### Replies the executor accepts
+
+The lines after the command up to the next prompt (blank lines ignored; the reply may start on the previous prompt's line, as in fixture 07). Exactly one of these, naming the item (clean name) with no `N *` count, and nothing else:
+
+| Command | Accepted | Outcome |
+|---|---|---|
+| `sell <id>` | `You sell <name> to <keeper> for N gold.` | sold, N gold |
+| `sell <id>` | `<keeper> is not interested in <name>.` | refused: the id goes to `refused.lua` |
+| `keep <id>` | `Keep status added to <name>.` plus the two `**NOTE: ... keepflag ...` lines (fixture 06) | kept |
+| `drop <id>` | `You drop <name>.` | dropped: the sacrifice is sent at once, without waiting for the prompt |
+| `sacrifice <id>` | `<god> is not impressed with <name>.` | disposed |
+
+Anything else: unknown. Includes error texts (`You can't do that here.`, `You don't see that here.`), another item's name, a stack (`2 * name`), any extra line (channel or market messages arriving inside a reply also count), and the rewarded-sacrifice message, which has never been captured.
+
+### Files written by the actions (not game formats)
+
+- `actions.log`: `[YYYY-MM-DD HH:MM:SS] KIND text`, KIND one of `FLOW` (a batch or click starts), `SEND`, `RECV` (each line while waiting for a reply), `SKIP` (failed the check right before sending), `REFUSED` (a string the gate refused), `TIMEOUT`, `STOP`, `BEGIN`/`END`, `RESULT` (the summary), `VERIFY`, `INVALID`. Renamed to `actions.log.1` past 200 KB.
+- `unknown-replies.txt`: `=== <time>  after: <command>  (<reason>)` followed by the raw reply lines.
+- `refused.lua`: `return { version = 1, ids = { ["<id>"] = { name, level, keeper, at } } }`, read in an empty environment; unreadable means empty.
+
 ## Messages
 
-Parser: `invclean.messages` (one function per message; `parse(line)` tries them all). A leading prompt is ignored. Not acted on in Session 1.
+Parser: `invclean.messages` (one function per message; `parse(line)` tries them all). A leading prompt is ignored. Acted on since Session 3 through `invclean.actions.judge` (above).
 
 | Message | Function | Result |
 |---|---|---|
@@ -165,5 +202,8 @@ Parser: `invclean.invfilter` → `{ status = "ok"|"empty"|"error", rows, keyring
 - Pills (type 19), wands, staves, scrolls: not captured; their `invdetails` tags are unknown (they will land in `other`).
 - Containers inside containers: not seen. The scan reads only containers found at the top level.
 - Whether `(Invis)` / `(Magic)` prefixes appear in `inv` lists, and in what order.
-- A rewarded sacrifice message, `destroy`, and disposal of owned items: not captured.
+- A rewarded sacrifice message, `destroy`, and disposal of owned items: not captured. (`destroy` stays manual.)
+- **Everything about the by-id commands** (see "Object ids"): that `sell/keep/drop/sacrifice <id>` work and reply like the name forms.
+- What `sell <id>` replies outside a shop, and what `keep <id>` replies for an item already kept.
+- Whether a shop's "not interested" depends on the shop (item type it trades in) rather than the item: `refused.lua` currently remembers the id for every shop.
 - Whether items inside bags are protected from `sell all` / `drop all`: unknown.

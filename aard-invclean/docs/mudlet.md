@@ -1,6 +1,6 @@
 # Mudlet: APIs used, install, uninstall, testing
 
-aard-invclean uses a subset of the Mudlet APIs aard-inveq uses, in the same way (the glue in `mudlet/main.lua` is adapted from aard-inveq's). Those APIs were checked against the Mudlet wiki and source on 2026-12-07 for aard-inveq (see `../aard-inveq/docs/mudlet.md` for the citations) and exercised in Mudlet by aard-inveq's manual checklist. **Nothing in this package has been run in Mudlet yet** (neither 0.1.0 nor 0.2.0).
+aard-invclean uses a subset of the Mudlet APIs aard-inveq uses, in the same way (the glue in `mudlet/main.lua` is adapted from aard-inveq's). Those APIs were checked against the Mudlet wiki and source on 2026-12-07 for aard-inveq (see `../aard-inveq/docs/mudlet.md` for the citations) and exercised in Mudlet by aard-inveq's manual checklist. **Nothing in this package has been run in Mudlet yet** (not 0.1.0, 0.2.0 or 0.3.0). 0.3.0 is the first version that sends mutating commands: do the checklist below in order.
 
 ## What the package contains
 
@@ -16,12 +16,13 @@ One script folder `aard-invclean` holding one script `invclean`. At run time the
 | `selectString(text, 1)`, `replace("")`, `deselect()` | cut a tag (`{keyring}`) from the prompt's line, keeping the prompt | UI_Functions docs (via aard-inveq). **Not yet run in Mudlet** by either package |
 | `tempAlias(regex, code)`, `killAlias(id)`, `matches[2]` | `invclean` alias | Docs |
 | `tempTimer(seconds, fn)`, `killTimer(id)` | pacing, timeouts, deferred output | Docs; seen in Mudlet for aard-inveq |
-| `send(cmd, false)` | the only four commands sent: `invdata`, `keyring data`, `invdata <id>`, `invdetails <id>` | Docs |
+| `send(cmd, false)` | called in one place, `gateSend()`, which refuses everything but the eight forms: `invdata`, `keyring data`, `invdata <id>`, `invdetails <id>`, `sell <id>`, `keep <id>`, `drop <id>`, `sacrifice <id>` | Docs. Sending from inside a trigger (the sacrifice right after the drop reply) is ordinary Mudlet use; not run by this package |
+| `echoLink(text, code, hint, true)` | plan links, `[confirm]` / `[cancel]`; `code` is a Lua string `if invclean then invclean.click("sell", "<digits>") end` built only from fixed names and a digits-only id | Same call as aard-inveq's `[wear]` links (string code, `useCurrentFormat` true), which were clicked in Mudlet for aard-inveq. Not run by this package |
 | `echo`, `fg(color)`, `resetFormat()` | report output; colors white, cyan, green, yellow, grey, red (all in Mudlet's `color_table`) | Docs / `GUIUtils.lua` (via aard-inveq) |
 | `getEpoch()` | clock | Docs |
 | `getMudletHomeDir()` | data folder `<profile>/aard-invclean-data/` (`config.lua`, `rules.lua`, `cache.lua`) | Docs |
 | `lfs.mkdir(path)` | create the data folder before writing `rules.lua` / `cache.lua` | Mudlet ships LuaFileSystem as the global `lfs` (Mudlet wiki, "Lua libraries"). **Not run** by this package; guarded with `type(lfs) == "table"` and `pcall` |
-| `io.open`, `os.remove` | write the rules template and the cache, delete the cache | Standard Lua 5.1 |
+| `io.open`, `os.remove`, `os.rename`, `os.date` | rules template, cache, `refused.lua`, `actions.log` (append, rotation), `unknown-replies.txt` | Standard Lua 5.1 |
 | `gmcp.char.status.level` | character level for "(above your level)" in GEAR | Aardwolf GMCP `char.status` (from `help gmcp`, not captured here). Read inside `pcall`; absent GMCP means the remark is left out |
 | `loadfile`, `setfenv`, `pcall` | settings file, run in an empty environment | Standard Lua 5.1 |
 | `registerNamedEventHandler("invclean", "uninstall", "sysUninstallPackage", fn)`, `deleteNamedEventHandler` | cleanup on uninstall (falls back to `registerAnonymousEventHandler` / `killAnonymousEventHandler`) | Docs; aard-inveq's uninstall was checked in Mudlet |
@@ -48,7 +49,7 @@ writes `aard-invclean/build/aard-invclean.mpackage` (a zip of `config.lua` and `
 luajit aard-invclean/tests/run.lua
 ```
 
-Plain Lua, no frameworks. `tests/fakemudlet.lua` (copied from aard-inveq) runs the generated package script with stand-ins for the APIs above; `tests/test_glue.lua` replays fixture 01 through it line by line; `tests/test_deep.lua` replays fixture 04 with invdetails replies (deep scan, cache, stop, timeout, plan, rules); `tests/test_safety.lua` fails if anything but `invdata`, `invdata <id>`, `keyring data` or `invdetails <id>` is sent.
+Plain Lua, no frameworks. `tests/fakemudlet.lua` (copied from aard-inveq) runs the generated package script with stand-ins for the APIs above; `tests/test_glue.lua` replays fixture 01 through it line by line; `tests/test_deep.lua` replays fixture 04 with invdetails replies (deep scan, cache, stop, timeout, plan, rules); `tests/test_safety.lua` fails if anything but the eight allowed forms is sent (the scanner: only the four read-only ones), feeds hostile strings to the gate, and checks the source has exactly three guarded send paths (the gate, `Scanner:sendSafe`, `Executor:sendAction`) and no mutating command text outside `actions.build`. Session 3: `test_actions.lua` (allowlist, category matrix, revalidation, replies, pending batches), `test_execute.lua` (the queue with scripted replies in virtual time), `test_actionlog.lua`, `test_actions_glue.lua` (links, clicks, confirm/cancel/expiry/invalidation, stop, refusals, logs through the package script and a fake game whose inventory changes).
 
 ## Manual checklist in Mudlet (not yet done)
 
@@ -69,9 +70,27 @@ Plain Lua, no frameworks. `tests/fakemudlet.lua` (copied from aard-inveq) runs t
 12. `invclean cache clear`, `invclean deep`, and `invclean stop` while it runs: `stopped (k of N read and cached)`, nothing more is sent.
 13. Error console clean; uninstall and reinstall (steps 5-6). The data folder and its files stay.
 
+### Session 3 (0.3.0): the first mutating commands
+
+Do these in order and stop at the first surprise; `invclean stop` aborts at any time, and `invclean log` shows what was sent. Your inventory per the fixtures: kept tokens, Griffon's Blood, canoe, Master of Riddles x2, the shopping bag and the Academy potions; the training boots are gone; loot comes from the next hunt.
+
+1. **Install and help.** Uninstall 0.2.0, install `build/aard-invclean.mpackage`. Error console clean; `invclean help` lists sell, dispose, confirm, cancel, keep `<id>`, log, refused and stop.
+2. **Plan and links.** `invclean plan`. Links appear only as listed in the README table: `[keep]` on SELL/DISPOSE lines; `[keep]` and `[sell]` (and `[dispose]` only for nosell/value-0 gear) on GEAR/REVIEW/UNKNOWN lines; **no links** on OWNED, PROTECTED, CONSUMABLE, KEPT (the bag, canoe, potions, tokens). Hover a link: the hint names the item and its id. Nothing is sent by the plan itself (`invclean log` shows nothing new). The Academy potions (nosell) must be under CONSUMABLE and must never appear under DISPOSE.
+3. **One keep by id.** Pick one unkept, harmless item from the plan (if everything is still kept, do this after the hunt in step 4) and type `invclean keep <its id>` (or click its `[keep]`). Expect: `checking the item against a fresh invdata`, then `Kept:` with the item, then `verified`. `inv` shows `(K)` on it. This is the first by-id command: if the reply is anything else the package stops and prints it; paste it back. Then type `unkeep <the item's name or id>` **by hand** (invclean never sends unkeep) and check `inv`.
+4. **A sell batch after the hunt.** Go to a shop (Xena bought skirts and the ball in fixture 06). By default armor is GEAR, not SELL: to get a SELL batch, add a cheap item to `sellNames` in `rules.lua` (e.g. `"bright red ball"`) or set `sellTypes = { 10 }`, then `invclean plan`. Click `[sell these N]`: the confirmation lists every item with level and id, the count and the total list value (marked as not the shop price). Nothing is sent. Click `[cancel]`: `sell batch cancelled`. Click `[sell these N]` again, then `[confirm]`: one `sell <id>` per item, the summary `Sold N items for G gold`, then `verified`. Compare your gold before/after with G, and `inv` with the list.
+5. **A nosell item through `[dispose these N]`.** When a nosell or value-0 item that is not a consumable shows up under DISPOSE (like the training boots were), click `[dispose these N]`, check the list (potions, bag, canoe must not be in it), `[confirm]`. Expect `drop <id>` immediately followed by `sacrifice <id>`, the summary `Dropped and sacrificed:`, `verified`, and `look` shows nothing left on the floor. If the god rewards the sacrifice, the package stops with "may still be on the floor": check `look`, and paste the line from `unknown-replies.txt` back.
+6. **An item the shop refuses.** Use `[sell]` on an item the current shop may not buy (another shop type, or an item type it does not trade). Expect `Refused by the shop (next plan: DISPOSE, shop refused)`; `invclean plan` now lists it under DISPOSE "shop refused". If another shop would have bought it, `invclean refused clear` forgets the list.
+7. **`invclean stop` mid-batch.** With at least three items in a batch (raise `actionDelayMs` to 2000 in `config.lua` and reload to have time), `[confirm]` and type `invclean stop` after the first item. Expect `Stopped by invclean stop.`, `Not sent (N):` with the rest, and that `inv` still has them.
+8. **`invclean log`.** The path and the last 20 lines: `SEND sell <id>`, `RECV ...` with the replies, `RESULT ...`. Also open `unknown-replies.txt` if anything stopped.
+9. **Clean up.** Error console clean; uninstall (no `invclean` alias, `lua invclean` prints `nil`), reinstall; `aard-invclean-data/` keeps `rules.lua`, `cache.lua`, `refused.lua`, `actions.log`.
+
 ## Still not verified
 
 - Everything above, in Mudlet, for this package.
+- That `sell/keep/drop/sacrifice <id>` work by object id and reply with the same texts as the name forms (assumed from `help objectid`; no capture).
+- The reply to `sell <id>` outside a shop, to `keep <id>` on a kept item, and to a rewarded sacrifice (all unknown: they stop the queue and are written to `unknown-replies.txt`).
+- Whether a channel or market line can arrive between a command and its prompt (it would stop the queue as an unrecognized reply: safe, but annoying in busy areas).
+- `echoLink` with `useCurrentFormat` after `fg()`: link color (as in aard-inveq).
 - `lfs.mkdir` and writing files in the profile folder from this package.
 - GMCP `char.status.level` field name and type on Aardwolf (assumed from `help gmcp`).
 - How the game answers `invdetails <id>` for an id it does not know (assumed: no `{invdetails}` block, so the deep scan times out and stops).

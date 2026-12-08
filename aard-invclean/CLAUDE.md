@@ -3,8 +3,14 @@
 ## Goal
 A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, sell or dispose of.
 - Done (Session 1, 0.1.0): parsers for every captured format, a read-only scan (`invdata`, `keyring data`, `invdata <id>` per container) and the `invclean` report.
-- Done (Session 2, 0.2.0): `invclean deep` (`invdetails <id>` for unkept items that need it, cached), the rules file, `classify()`, and `invclean plan`, a dry run. Still no mutating command.
-- Not run in Mudlet yet (either version): the manual checklist in `docs/mudlet.md` is the next step.
+- Done (Session 2, 0.2.0): `invclean deep` (`invdetails <id>` for unkept items that need it, cached), the rules file, `classify()`, and `invclean plan`, a dry run.
+- Done (Session 3, 0.3.0): the first mutating commands, by object id only (`sell/keep/drop/sacrifice <id>`): plan links, `invclean sell|dispose|confirm|cancel|keep <id>|log|refused`, revalidation, the executor that stops on any unexpected reply, the shop-refused list, `actions.log`.
+- Not run in Mudlet yet (any version): the manual checklist in `docs/mudlet.md` (Session 3 part first) is the next step.
+
+## Decisions from the user (keep them)
+- gearPolicy "sell" with nosell armor -> DISPOSE (nosell is checked before gear).
+- sellNames on an item not yet deep-scanned -> stays UNKNOWN.
+- GEAR lines collapse only when every shown field matches (Session 3 also requires the same allowed links).
 
 ## Boundaries
 - Repository-wide conventions are in `../CLAUDE.md` (layout, prefixes, recorder first). Work only inside `aard-invclean/`.
@@ -22,16 +28,42 @@ A Mudlet package for Aardwolf that helps clean up the inventory: what to keep, s
 - Object ids are Lua numbers and exceed 2^31: format them with `%.0f`, never `%d`.
 - Version: `VERSION` in `tools/packager.lua` only. Settings: `config.lua` defaults; new settings need an entry in `config.TYPES`.
 - Tests: `luajit aard-invclean/tests/run.lua`; add `tests/test_<name>.lua` and list it in `tests/run.lua`. `tests/fakemudlet.lua` runs the built script; `tests/mock.lua` is a virtual-time transport for the scanner; `tests/fixturedata.lua` gives rows and parsed invdetails from the fixtures.
-- Data files in `<profile>/aard-invclean-data/`: `config.lua` (settings, read at load), `rules.lua` (read per plan), `cache.lua` (invdetails cache, written by the package).
+- Data files in `<profile>/aard-invclean-data/`: `config.lua` (settings, read at load), `rules.lua` (read per plan), `cache.lua` (invdetails cache, written by the package), `refused.lua` (shop-refused ids), `actions.log` (+ `.1`), `unknown-replies.txt`.
+- Session 3 test helpers: `tests/actionworld.lua` (one item per category, with headers), the fake game in `tests/test_actions_glue.lua` (inventory changes with each by-id command). `tests/mock.lua` and `tests/fakemudlet.lua` accept a function as a response.
 
 ## Safety (read before adding any command)
-- Every command leaves through `Scanner:sendSafe`, which allows only `invclean.scan.ALLOWED`. Session 2 allows exactly `invdata`, `invdata <id>`, `keyring data`, `invdetails <id>`. `tests/test_safety.lua` fails on anything else and counts the `send(` calls in the source. A later session that adds commands must widen the allowlist deliberately and update that test.
+
+### The Session 3 safety rules (verbatim from the user's brief)
+1. One command builder, e.g. Actions.build(kind, id), is the ONLY way a mutating command is created. Allowed forms exactly: `sell <id>`, `keep <id>`, `drop <id>`, `sacrifice <id>` where <id> matches ^%d+$ (digits only). Plus the existing four read-only commands. Nothing else may ever be sent: no `destroy`, `unkeep`, `get`, `put`, `give`, no `sell all`, `drop all`, `sacrifice all`, no keyword arguments, no `confirm`. Extend test_safety.lua: fails if any other string is sent, and the source check verifies there is no other send( path.
+2. Revalidate before every batch and every action: before executing, run a fresh `invdata` (and use cached invdetails). For each target id require: still present at top level; same name, level and type as in the plan snapshot; classification re-run NOW from fresh data and cached details. Drop (and report) any item that fails.
+3. Allowed categories per action (re-checked at execution time, a crafted or stale link must not bypass this):
+   - keep: any item that is not already KEPT and not in a bag.
+   - sell: SELL, GEAR, REVIEW. Requires cached details (so never UNKNOWN), never KEPT, PROTECTED, OWNED, CONSUMABLE; never unique/held/owned; never nosell or value 0 (those are DISPOSE).
+   - dispose (drop then sacrifice): DISPOSE, and GEAR/REVIEW items that are nosell or value 0. Requires details. Never KEPT, PROTECTED, OWNED, CONSUMABLE, unique/held.
+   - OWNED items are NEVER acted on by this package. `destroy` needs `confirm`, is logged by the game and cannot be reversed, so it stays manual; the plan just lists them.
+4. Items inside bags are never acted on.
+5. Stop-on-anomaly: after each command, collect the reply lines up to the next prompt line (reuse the prompt regex/config from aard-inveq capture). Accept only the expected replies (use the Session 1 message parsers). On any unrecognized or error reply (e.g. "You can't do that here", "You don't see that", anything unknown), STOP the queue, do not send further commands, print the raw reply lines, and say what was and was not done. A 3 second reply timeout also stops the queue. `invclean stop` aborts at any time.
+6. Dispose safety: only send `sacrifice <id>` immediately after a successful `drop <id>` ("You drop <name>." reply) for the same id. If the sacrifice reply is unrecognized, stop and tell the user the item may still be on the floor ("check `look`"). Dropping is never 100% safe (see help drop / reimburse): keep the drop-to-sacrifice gap as short as possible by sending the sacrifice as soon as the drop reply is seen, not after a fixed delay.
+7. Everything sent and every reply line goes to <profile>/aard-invclean-data/actions.log (append, with timestamps; rotate or truncate at about 200 KB). Unknown replies are also written to <profile>/aard-invclean-data/unknown-replies.txt so the user can paste them back later (the message for a REWARDED sacrifice has never been captured; this is how we learn it).
+8. Configurable pacing: actionDelayMs (default 300) between actions.
+
+### How the code holds them
+- **One `send()`**: `gateSend()` in `mudlet/main.lua`, which refuses anything `invclean.actions.isAllowed` rejects (the eight forms). The scanner (`Scanner:sendSafe`, read-only four only) and the executor (`Executor:sendAction`, which takes `kind, id` and calls `actions.build`) both send through it. `tests/test_safety.lua` counts the send paths, checks each guard, and fails if a string literal in code starts with a command word (`"sell `, `"destroy `, ...).
+- Rule 2: every execution (batch confirm, link click, `invclean keep <id>`) starts with a full scan; `actions.revalidate` checks id at top level, name/level/type against the snapshot (the plan's `model.index` for clicks, the confirmation list for batches; a typed `keep <id>` has no snapshot), then `classify` + `check` now. A batch where any item fails is cancelled as a whole and nothing is sent (the user confirmed that exact list); the executor checks each step again right before sending it and skips (reports) any that fail.
+- Rule 3 reading: `check()` also refuses `keep` on OWNED (rule 3's last line: never acted on). `keep` needs no details, so an item whose owner is unknown (UNKNOWN, never deep-scanned) can be kept: harmless, and the UNKNOWN `[keep]` link is in the brief. sell/dispose refuse PROTECTED/CONSUMABLE/UNKNOWN before looking at details.
+- With the classification order, GEAR/REVIEW are never nosell or value 0 (those become DISPOSE first), so `[dispose]` never shows on GEAR/REVIEW lines today; `check()` still implements the rule.
+- Rule 5: the reply is the lines after the command up to the next prompt; a bare prompt before any reply line is skipped, a reply may start on the prompt's own line (fixture 07). `actions.judge` accepts exactly one expected line naming the item (count 1) and nothing else (keep: its NOTE paragraph). Channel/market lines inside a reply therefore stop the queue: deliberately strict.
+- The glue feeds the executor a line only if it was already waiting before the line arrived: a scan that ends on `{/invdata}` and starts an action must not hand that line to the action as its reply (a real bug the glue tests found).
+- No scan is started while actions run (`scanThen` / `invclean.start` refuse), so replies cannot interleave.
+- Shop refusals are stored by id in `refused.lua`; `classify` turns them into DISPOSE "shop refused" (after the protections and "no details", before the name rules; never for consumable types).
+
+### Earlier notes (still true)
 - `sell all` sells EVERYTHING unkept, including valuable unflagged items such as the user's bag (value 2000). Any future sell action must send explicit per-item or per-keyword commands, never a bare `sell all`, and must refuse to act on kept items.
 - Items inside bags are not known to be protected from `sell all` / `drop all`. Do not assume they are.
 - Sacrifice removed a worthless item even when the reply was "not impressed". A rewarded-sacrifice message has not been captured.
 - `sell all` prints nothing for items it skips: verify any action by re-reading the inventory.
 - Type 10 "Trash" includes things the user wants (permits, passes, ID cards). Never treat a type as disposable by itself.
-- **Shop keyword collisions:** a future `sell all.<keyword>` can hit items in other categories ("shoes" matches several armor pieces; name rules are substrings too, which is why the template says "school bus", not "bus", which matches "a businesslike skirt"). Session 3 must verify that a keyword matches only the planned items against the whole inventory before sending any keyword command, or use object ids if the game accepts them (unverified).
+- **Shop keyword collisions:** `sell all.<keyword>` can hit items in other categories ("shoes" matches several armor pieces; name rules are substrings too, which is why the template says "school bus", not "bus", which matches "a businesslike skirt"). Resolved in Session 3 by never sending keywords: object ids only (`help objectid`). That the by-id forms work and reply like the name forms is still an assumption.
 - **CONSUMABLE exists because the user's Academy potions are flagged `nosell`.** Never let a `nosell` flag alone push a consumable into DISPOSE: the consumable check comes before the nosell check, and tests (`test_classify.lua`, "HAZARD") hold it there.
 - The deep scan stops at the first timeout or reply-id mismatch, so a late reply can never be stored under the wrong item. The plan shows the rest as UNKNOWN.
 
@@ -43,6 +75,7 @@ First match wins:
 4. details `owner` → OWNED (needs destroy, never sold or sacrificed)
 5. type in `protectedTypes` → PROTECTED
 6. needed details (see `needsDetails`) but none → UNKNOWN "no details"
+6b. id in the shop-refused list (`ctx.refused`), unless a consumable type → DISPOSE "shop refused" (Session 3)
 7. `sellNames` → SELL; `disposeNames` → DISPOSE
 8. type in `consumableTypes` → CONSUMABLE (never planned)
 9. details flag `nosell` → DISPOSE "nosell"; details value 0 → DISPOSE "value 0"
@@ -55,7 +88,8 @@ Differences from the Session 2 brief's list, both forced by its own expected res
 ## Rules file
 `<profile>/aard-invclean-data/rules.lua` returns `{ protectNames, sellNames, disposeNames, sellTypes, gearPolicy, [protectedTypes, consumableTypes, gearTypes, reviewTypes] }`. Template in `invclean.rules.TEMPLATE`, written when missing. Read again on every `invclean plan` (and `deep`, `rules`) in an empty environment. Names: case-insensitive substring of the clean name, `pat:` = Lua pattern on the clean name as is. Syntax/runtime error or any wrong value → one line and the defaults (which carry the template's protectNames). Unknown keys → warning only.
 
-## Roadmap (not built yet)
+## Roadmap
 - ~~**Session 2:** deep scan via `invdetails` with a cache; classify every unkept item; a rules file; `invclean plan`, a dry run.~~ Done in 0.2.0.
-- **Session 3:** actions with clickable links and confirmation: sell (single or group), keep, and disposal of nosell items by drop + sacrifice (destroy for owned items); verify results by re-reading the inventory because `sell all` prints nothing for skipped items; an optional hook that asks aard-inveq for upgrade candidates before offering to sell armor, falling back gracefully if aard-inveq is not installed (through a Mudlet event or a guarded global check, never a `require`).
-- **Session 4:** consumables dashboard (potions/pills/food grouped by effect, spell names via `showskill` with a cache file), low-stock warnings, key expiry alerts, polish.
+- ~~**Session 3:** by-id actions (sell, keep, drop + sacrifice) with links, confirmation, revalidation, stop-on-anomaly, logs, shop-refused list.~~ Done in 0.3.0. Owned items (destroy) stay manual for good.
+- **Session 4:** optional hook to aard-inveq. Add a small public function in aard-inveq (e.g. inveq.upgradeIds(callback)) that returns the object ids it currently considers upgrade or empty-slot candidates; aard-invclean uses it when present: GEAR that is an upgrade gets [keep][wear-hint], GEAR that is not an upgrade becomes eligible for a batch [sell these]. Must degrade gracefully when aard-inveq is not installed. (This session will touch aard-inveq; version bump and tests there.)
+- **Session 5:** consumables dashboard (potions/pills/food grouped by effect, spell names via showskill with a cache file), low-stock warnings, key expiry alerts, polish.
