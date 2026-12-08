@@ -120,7 +120,14 @@ Mudlet's `deleteLine()` is visual only: every trigger still sees the line. aard-
 - In Mudlet the opening line of a reply often shares the previous prompt's line (`[...] > {invdetails}`, `[...] > Comparing worn ...`). During our own read a prompt line carrying only a block tag is deleted whole (0.1.1), and so is one carrying our reply's header (`Num Keyword ...` of `wearable`, `Comparing worn '...'`: 0.2.1, seen in Mudlet: the wearable header was left on the prompt's line after the first eqcheck of a session). One carrying other text (`You have nothing worn ...`, a tell) is kept, as in aard-inveq.
 - Unconfirmed (from aard-inveq): the paired-slot label for medals and weapons; `compare <slot> wearable containers` (bags are not searched).
 
-Nothing new was learned about the game in Session B (no new capture).
+Learned in Mudlet (0.2.2 checklist step 8, console copy, 2026-12-08): the [wear] link's paired form `wear <id> neck1`, sent while neck1 held another item and neck2 was empty, made the game swap in neck1:
+
+```
+[...] > You remove Aylorian Academy training cloak from your neck.
+You wear (Polished) The Amulet of Rolack around your neck.
+```
+
+So `wear <id> <slot>` on an occupied slot removes what is there first (the removed item goes to the inventory) and does not fall back to the empty sibling slot.
 
 ## Still unconfirmed
 
