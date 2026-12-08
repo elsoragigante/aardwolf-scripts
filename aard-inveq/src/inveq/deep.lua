@@ -22,11 +22,13 @@
 --   level,                             -- the level used to filter, or nil
 --   tooHigh,                           -- items dropped for their level
 --   errors = { "invdetails 123: timeout", ... },
---   found  = { { flag, slots, items = { {id, name, level, score, warnings}, ... } }, ... },
+--   found  = { { flag, slots, items = { {id, name, level, score, warnings, ids, count}, ... } }, ... },
 -- }
 -- found has one entry per unchecked flag, items best score first, at most
--- config.maxEmpty. Alignment flags never filter: they go into warnings.
+-- config.maxEmpty, exact duplicates merged (inveq.analyze.collapse: ids,
+-- count). Alignment flags never filter: they go into warnings.
 local defaults = require("inveq.config")
+local analyze = require("inveq.analyze")
 
 local M = {}
 
@@ -100,6 +102,7 @@ function Deep:run(job, onDone)
         if a.score ~= b.score then return a.score > b.score end
         return a.id < b.id
       end)
+      entry.items = analyze.collapse(entry.items)
       local keep = setting(cfg, "maxEmpty")
       for i = #entry.items, keep + 1, -1 do entry.items[i] = nil end
     end

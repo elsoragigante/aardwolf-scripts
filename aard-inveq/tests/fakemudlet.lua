@@ -109,6 +109,29 @@ function M.new(opts)
     env.echo(text)
     return true
   end
+  -- Partial edits of the current line, as in Mudlet's UI functions:
+  -- selectString(text, n) is a plain substring match and returns the
+  -- 0-based position or -1; replace(with) replaces the selection.
+  env.selectString = function(text, n)
+    fm.selection = nil
+    local from = 1
+    for _ = 1, n or 1 do
+      local s0, e0 = string.find(fm.current or "", text, from, true)
+      if not s0 then return -1 end
+      fm.selection = { s0, e0 }
+      from = e0 + 1
+    end
+    return fm.selection[1] - 1
+  end
+  env.replace = function(with)
+    local sel = fm.selection
+    if not sel then return nil, "nothing selected" end
+    fm.current = string.sub(fm.current, 1, sel[1] - 1) .. with .. string.sub(fm.current, sel[2] + 1)
+    fm.selection = nil
+    fm.edits = (fm.edits or 0) + 1
+    return true
+  end
+  env.deselect = function() fm.selection = nil end
   env.deleteLine = function()
     fm.deleted = fm.deleted + 1
     fm.currentDeleted = true
@@ -127,6 +150,7 @@ function M.new(opts)
   -- One line from the game: run every trigger (Mudlet sets `line`).
   function fm:line(text)
     env.line = text
+    self.current = text
     self.currentDeleted = false
     self.lineEcho = {}
     local ids = {}
@@ -145,7 +169,8 @@ function M.new(opts)
         self.echoed[#self.echoed + 1] = e
       end
     end
-    self.screen[#self.screen + 1] = { line = text, deleted = self.currentDeleted }
+    self.screen[#self.screen + 1] = { line = text, shown = self.current,
+      deleted = self.currentDeleted }
   end
 
   -- The user types a command: run matching aliases. The package's alias
@@ -204,6 +229,23 @@ function M.new(opts)
     local f = assert(loadstring(source, "=aard-inveq"))
     setfenv(f, env)
     f()
+  end
+
+  -- Raise a Mudlet event: run every handler registered for it.
+  function fm:raise(event, ...)
+    for _, h in pairs(self.handlers) do
+      if h.event == event then h.fn(event, ...) end
+    end
+  end
+
+  -- A GMCP char.status message: update the gmcp table, then raise the
+  -- events Mudlet raises (gmcp.char, then gmcp.char.status).
+  function fm:gmcpStatus(level)
+    env.gmcp = env.gmcp or {}
+    env.gmcp.char = env.gmcp.char or {}
+    env.gmcp.char.status = { level = level }
+    self:raise("gmcp.char", "char.status")
+    self:raise("gmcp.char.status", "char.status")
   end
 
   function fm:uninstall(name)

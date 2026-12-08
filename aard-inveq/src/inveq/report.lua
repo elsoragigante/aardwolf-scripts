@@ -105,17 +105,47 @@ function M.wearCommand(upgrade)
   return "wear " .. upgrade.item.id
 end
 
-local function itemSegs(line, names, item, opts)
-  opts = opts or {}
+-- Every object id of an entry (several for merged duplicates).
+local function idsOf(item)
+  if item.ids and #item.ids > 0 then return item.ids end
+  return { item.id }
+end
+
+-- A carried item: name (lvl N) (score) xN, warnings. The ids follow
+-- separately (idSegs), since a [wear] link changes how they are shown.
+local function itemSegs(line, names, item)
   line[#line + 1] = seg(nameOf(names, item), C.item)
-  line[#line + 1] = seg(" (" .. tostring(item.score) .. ")", C.score)
-  if opts.showLevel and item.level then
-    line[#line + 1] = seg(" (lvl " .. item.level .. ")", C.note)
+  if item.level then
+    line[#line + 1] = seg(" (lvl " .. tostring(item.level) .. ")", C.note)
   end
+  line[#line + 1] = seg(" (" .. tostring(item.score) .. ")", C.score)
+  local n = #idsOf(item)
+  if n > 1 then line[#line + 1] = seg(" x" .. n, C.gain) end
   for _, w in ipairs(item.warnings or {}) do
     line[#line + 1] = seg(" !" .. w, C.warn)
   end
-  line[#line + 1] = seg("  " .. tostring(item.id), C.id)
+end
+
+-- The object ids: all of them, or with a link only the first (the one the
+-- link wears); the link's hover text then lists them all.
+local function idSegs(line, item, withLink)
+  local ids = idsOf(item)
+  local shown = withLink and { ids[1] } or ids
+  local parts = {}
+  for i, id in ipairs(shown) do parts[i] = tostring(id) end
+  line[#line + 1] = seg("  " .. table.concat(parts, ", "), C.id)
+end
+
+-- Hover text of a [wear] link.
+function M.linkHint(cmd, item)
+  local ids = idsOf(item)
+  local hint = "Click to send: " .. cmd
+  if #ids > 1 then
+    local parts = {}
+    for i, id in ipairs(ids) do parts[i] = tostring(id) end
+    hint = hint .. " (" .. #ids .. " identical: " .. table.concat(parts, ", ") .. ")"
+  end
+  return hint
 end
 
 local function joinSlots(list) return table.concat(list, ", ") end
@@ -146,15 +176,14 @@ function M.build(analysis, scanResult, deepResult, config)
       local line = { seg("  " .. string.format("%-8s", u.slot) .. " ", C.slot),
         seg(nameOf(names, u.worn), C.worn), seg(" (" .. u.worn.score .. ")", C.score),
         seg(" -> ", C.note) }
-      line[#line + 1] = seg(nameOf(names, u.item), C.item)
-      line[#line + 1] = seg(" (" .. u.item.score .. ")", C.score)
+      itemSegs(line, names, u.item)
       line[#line + 1] = seg("  +" .. u.gain, C.gain)
-      line[#line + 1] = seg("  " .. tostring(u.item.id), C.id)
+      idSegs(line, u.item, config.links)
       if config.links then
         local cmd = M.wearCommand(u)
         line[#line + 1] = seg("  ", C.note)
         line[#line + 1] = { text = "[wear]", color = C.link, link = cmd,
-          hint = "Click to send: " .. cmd }
+          hint = M.linkHint(cmd, u.item) }
       end
       add(line)
     end
@@ -173,12 +202,12 @@ function M.build(analysis, scanResult, deepResult, config)
         for _, item in ipairs(e.candidates) do
           local line = { seg("      ", C.note) }
           itemSegs(line, names, item)
+          idSegs(line, item, false)
           add(line)
         end
       end
     end
     if deepResult then
-      local unknownLevel = deepResult.level == nil
       for _, f in ipairs(deepResult.found or {}) do
         if #f.items == 0 then
           add({ seg("  " .. joinSlots(f.slots), C.slot),
@@ -187,7 +216,8 @@ function M.build(analysis, scanResult, deepResult, config)
           add({ seg("  " .. joinSlots(f.slots), C.slot), seg(" (from invdetails):", C.note) })
           for _, item in ipairs(f.items) do
             local line = { seg("      ", C.note) }
-            itemSegs(line, names, item, { showLevel = unknownLevel })
+            itemSegs(line, names, item)
+            idSegs(line, item, false)
             add(line)
           end
         end

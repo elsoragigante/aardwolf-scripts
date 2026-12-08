@@ -49,13 +49,17 @@ M.characterLevel = nil
 -- `wear <id>` (plus the slot for paired slots). Nothing is sent otherwise.
 M.links = false
 
+-- true: when the character's level (GMCP char.status) goes up, print a
+-- reminder to run eqcheck. Never on login or when the level first appears.
+M.levelHint = true
+
 -- Keys the override file may set, and their Lua types.
 M.TYPES = {
   timeout = "number", sendDelay = "number", ignore = "table",
   promptPattern = "string", recordIdle = "number", recordMax = "number",
   minDiff = "number", maxPerSlot = "number", maxEmpty = "number",
   ignoreSlots = "table", deepTypes = "table", characterLevel = "number",
-  links = "boolean",
+  links = "boolean", levelHint = "boolean",
 }
 
 -- Copy known keys of `overrides` into `cfg`. Returns a list of warnings for

@@ -203,3 +203,41 @@ end)
 T.test("no wearable table: empty result", function(c)
   c.eq(analyze.analyze({}, {}), { upgrades = {}, empties = {}, unchecked = {} })
 end)
+
+T.test("exact duplicates collapse into one entry before the per-slot cut", function(c)
+  local scan = scanfixture.build()
+  local body = scan.compares.body
+  -- three identical shields and one different item, all beating the worn score
+  local extra = {
+    { id = 900001, level = 24, name = "a make-shift shield", score = 40 },
+    { id = 900002, level = 24, name = "a make-shift shield", score = 40 },
+    { id = 900003, level = 24, name = "a make-shift shield", score = 40 },
+    { id = 900004, level = 24, name = "a make-shift shield", score = 39 },
+    { id = 900005, level = 23, name = "a make-shift shield", score = 40 },
+  }
+  for _, x in ipairs(extra) do body.candidates[#body.candidates + 1] = x end
+  local a = analyze.analyze(scan, { maxPerSlot = 3 })
+  local bodyUps = {}
+  for _, u in ipairs(a.upgrades) do
+    if u.slot == "body" then bodyUps[#bodyUps + 1] = u end
+  end
+  c.eq(#bodyUps, 3)
+  c.eq(bodyUps[1].item.ids, { 900001, 900002, 900003 })
+  c.eq(bodyUps[1].item.count, 3)
+  c.eq(bodyUps[1].item.id, 900001)
+  c.eq(bodyUps[2].item.ids, { 900005 }, "other level: separate")
+  c.eq(bodyUps[3].item.ids, { 900004 }, "other score: separate")
+end)
+
+T.test("collapse uses full names from invdata: different full names stay apart", function(c)
+  local names = { [1] = "a very long item name that is cut off A", [2] = "a very long item name that is cut off B" }
+  local list = {
+    { id = 1, name = "a very long item name that is", level = 5, score = 3 },
+    { id = 2, name = "a very long item name that is", level = 5, score = 3 },
+    { id = 3, name = "x", level = 5, score = 3 },
+    { id = 4, name = "x", level = 5, score = 3 },
+  }
+  local out = analyze.collapse(list, names)
+  c.eq(#out, 3)
+  c.eq(out[3].ids, { 3, 4 })
+end)

@@ -19,6 +19,8 @@ local files = {
   "test_analyze",
   "test_deep",
   "test_report",
+  "test_screen",
+  "test_levelwatch",
   "test_config",
   "test_capture",
   "test_scan",

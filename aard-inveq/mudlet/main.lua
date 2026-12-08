@@ -40,6 +40,8 @@ local recorder = require("inveq.recorder")
 local report = require("inveq.report")
 local analyze = require("inveq.analyze")
 local deep = require("inveq.deep")
+local screen = require("inveq.screen")
+local levelwatch = require("inveq.levelwatch")
 
 local HANDLER_USER = "inveq"
 
@@ -52,7 +54,8 @@ inveq = {
   recordTimer = nil,
   outputTimer = nil,
   outbox = {},
-  handler = nil,
+  handlers = {},   -- { name = ..., id = anonymous id or nil }
+  levelWatch = levelwatch.new(),
   configWarnings = {},
 }
 
@@ -131,21 +134,48 @@ inveq.scanner = scan.new{
 }
 inveq.deep = deep.new{ scanner = inveq.scanner, config = config }
 
+-- Remove `text` from the current line and keep the rest (a capture tag on
+-- the prompt's line). selectString matches a plain substring and returns -1
+-- when the text is not on the line.
+local function stripFromLine(text)
+  if selectString(text, 1) > -1 then
+    replace("")
+  end
+  deselect()
+end
+
 -- Catch-all trigger body. Lines go to the capture machine only while it
--- wants them; a line containing the prompt is never deleted.
+-- wants them. inveq.screen decides what is hidden: captured lines, bare
+-- prompts while busy, a capture tag sharing the prompt's line (the prompt
+-- stays). A line with other text after the prompt is never touched.
 function inveq.onLine()
   local current = line
   local rec = inveq.recording
   if rec and rec:isActive() and rec:feed(current) then
     inveq.finishRecording()
   end
+  local consumed, hide = false, false
   if inveq.scanner:wantsLines() then
-    local _, hide = inveq.scanner:feed(current)
-    if hide and not inveq.debug
-      and not string.find(current, config.promptPattern) then
-      deleteLine()
-    end
+    consumed, hide = inveq.scanner:feed(current)
   end
+  local action, text = screen.decide(current, {
+    consumed = consumed,
+    hide = hide,
+    busy = inveq.isBusy(),
+    debug = inveq.debug,
+    promptPattern = config.promptPattern,
+  })
+  if action == "delete" then
+    deleteLine()
+  elseif action == "strip" then
+    stripFromLine(text)
+  end
+end
+
+-- True while a scan, an eqcheck deep lookup or a recording is running.
+function inveq.isBusy()
+  return inveq.scanner:isRunning()
+    or (inveq.recording ~= nil and inveq.recording:isActive())
 end
 
 function inveq.recordingsDir()
@@ -226,7 +256,7 @@ end
 
 -- Character level for eqcheck deep: Aardwolf's GMCP char.status.level (or
 -- char.base.level), else config.characterLevel. Returns level, source.
-function inveq.characterLevel()
+local function gmcpLevel()
   local paths = {
     { "char", "status", "level" }, { "Char", "Status", "level" },
     { "char", "base", "level" }, { "Char", "Base", "level" },
@@ -239,6 +269,12 @@ function inveq.characterLevel()
     end)
     if ok and tonumber(v) then return tonumber(v), "gmcp." .. table.concat(path, ".") end
   end
+  return nil
+end
+
+function inveq.characterLevel()
+  local level, source = gmcpLevel()
+  if level then return level, source end
   if tonumber(config.characterLevel) then
     return tonumber(config.characterLevel), "config.characterLevel"
   end
@@ -366,12 +402,14 @@ function inveq.teardown()
   for _, id in ipairs(self.triggerIds) do pcall(killTrigger, id) end
   for _, id in ipairs(self.aliasIds) do pcall(killAlias, id) end
   self.triggerIds, self.aliasIds = {}, {}
-  if self.handler == "named" then
-    pcall(deleteNamedEventHandler, HANDLER_USER, "uninstall")
-  elseif self.handler then
-    pcall(killAnonymousEventHandler, self.handler)
+  for _, h in ipairs(self.handlers) do
+    if h.id then
+      pcall(killAnonymousEventHandler, h.id)
+    else
+      pcall(deleteNamedEventHandler, HANDLER_USER, h.name)
+    end
   end
-  self.handler = nil
+  self.handlers = {}
   forgetModules()
   inveq = nil
 end
@@ -390,9 +428,33 @@ inveq.aliasIds[#inveq.aliasIds + 1] = tempAlias([[^eqcheck(?:\s+(.*))?$]],
   [[if inveq then inveq.eqcheck(matches[2]) end]])
 for _, w in ipairs(inveq.configWarnings) do say(w) end
 if inveq.configLoaded then say("settings loaded from " .. inveq.configPath()) end
-if registerNamedEventHandler then
-  registerNamedEventHandler(HANDLER_USER, "uninstall", "sysUninstallPackage", onUninstall)
-  inveq.handler = "named"
-else
-  inveq.handler = registerAnonymousEventHandler("sysUninstallPackage", onUninstall)
+
+-- Level-up reminder. Mudlet stores a GMCP message in the gmcp table, then
+-- raises gmcp.char and gmcp.char.status (the server's case: Aardwolf sends
+-- lowercase). The level known at load time (a reinstall while logged in) and
+-- the first one after connecting (login) are only remembered.
+local function onCharStatus()
+  if not inveq then return end
+  local text = inveq.levelWatch:update(gmcpLevel())
+  if text and config.levelHint then sayLater(text) end
 end
+
+local function onConnect()
+  if inveq then inveq.levelWatch:reset() end
+end
+
+inveq.levelWatch:update(gmcpLevel())
+
+-- Named handlers (user "inveq") where Mudlet has them, else anonymous ones.
+local function handle(name, event, fn)
+  if registerNamedEventHandler then
+    registerNamedEventHandler(HANDLER_USER, name, event, fn)
+    inveq.handlers[#inveq.handlers + 1] = { name = name }
+  else
+    inveq.handlers[#inveq.handlers + 1] = { name = name,
+      id = registerAnonymousEventHandler(event, fn) }
+  end
+end
+handle("uninstall", "sysUninstallPackage", onUninstall)
+handle("level", "gmcp.char.status", onCharStatus)
+handle("connect", "sysConnectionEvent", onConnect)

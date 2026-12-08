@@ -10,7 +10,7 @@
 --
 -- Returns:
 --   upgrades  = { { slot, flag, paired, worn = {id, name, level, score},
---                   item = {id, name, level, score}, gain }, ... }
+--                   item = {id, name, level, score, ids, count}, gain }, ... }
 --               in slot order, best gain first within a slot.
 --   empties   = { { flag, slots = {"medal2", ...}, from = "medal1",
 --                   status = "ok" | "none", candidates = { item, ... } }, ... }
@@ -25,6 +25,9 @@
 --   * An empty slot borrows the compare table of an occupied slot with the
 --     same wear flag. If no slot with that flag is occupied (or its compare
 --     failed), the empty slot is "unchecked": `eqcheck deep` looks it up.
+--   * Exact duplicates (same full name, level and score) in one slot's list
+--     are one entry: item.ids holds every object id (first one first),
+--     item.count how many. This happens before the maxPerSlot / maxEmpty cut.
 local slots = require("inveq.slots")
 local defaults = require("inveq.config")
 
@@ -37,7 +40,48 @@ local function setting(config, key)
 end
 
 local function copyItem(x)
-  return { id = x.id, name = x.name, level = x.level, score = x.score }
+  return { id = x.id, name = x.name, level = x.level, score = x.score,
+    ids = x.ids, count = x.count, warnings = x.warnings }
+end
+
+-- Full, color-stripped names by object id from eqdata and invdata (compare
+-- cuts names at 30 characters).
+function M.fullNames(scan)
+  local names = {}
+  for _, key in ipairs({ "eqdata", "invdata" }) do
+    local t = scan and scan[key]
+    for _, item in ipairs((t and t.items) or {}) do
+      if item.name and item.name ~= "" then names[item.id] = item.name end
+    end
+  end
+  return names
+end
+
+-- Merge exact duplicates in `list` (keeps the order of first appearance).
+-- get(entry) returns the item table, which gets ids and count. `names` maps
+-- id -> full name (optional). Entries are not copied: the first of each
+-- group is changed and returned.
+function M.collapse(list, names, get)
+  get = get or function(x) return x end
+  names = names or {}
+  local out, byKey = {}, {}
+  for _, entry in ipairs(list) do
+    local item = get(entry)
+    local key = table.concat({ tostring(names[item.id] or item.name),
+      tostring(item.level), tostring(item.score) }, "\0")
+    local first = byKey[key]
+    if first then
+      local fi = get(first)
+      fi.ids[#fi.ids + 1] = item.id
+      fi.count = fi.count + 1
+    else
+      item.ids = { item.id }
+      item.count = 1
+      byKey[key] = entry
+      out[#out + 1] = entry
+    end
+  end
+  return out
 end
 
 -- Carried candidates of a compare result, best score first (ties keep the
@@ -57,7 +101,7 @@ local function carried(c)
   return out
 end
 
-local function findUpgrades(scan, w, config)
+local function findUpgrades(scan, w, config, names)
   local minDiff = setting(config, "minDiff")
   local maxPerSlot = setting(config, "maxPerSlot")
   local compares = scan.compares or {}
@@ -90,7 +134,7 @@ local function findUpgrades(scan, w, config)
         flag = flag,
         paired = flag ~= nil and #(w.byFlag[flag] or {}) > 1,
         worn = copyItem(b.worn),
-        item = copyItem(b.item),
+        item = { id = b.item.id, name = b.item.name, level = b.item.level, score = b.item.score },
         gain = gain,
       }
     end
@@ -104,13 +148,14 @@ local function findUpgrades(scan, w, config)
         if a.gain ~= b.gain then return a.gain > b.gain end
         return a.item.id < b.item.id
       end)
+      list = M.collapse(list, names, function(u) return u.item end)
       for i = 1, math.min(#list, maxPerSlot) do out[#out + 1] = list[i] end
     end
   end
   return out
 end
 
-local function findEmpties(scan, w, config)
+local function findEmpties(scan, w, config, names)
   local empties, unchecked = {}, {}
   if not scan.eqdata then return empties, unchecked end
   local maxEmpty = setting(config, "maxEmpty")
@@ -149,7 +194,11 @@ local function findEmpties(scan, w, config)
       local c = compares[sibling]
       local cands = {}
       if c.status == "ok" then
-        local list = carried(c)
+        local list = {}
+        for _, cand in ipairs(carried(c)) do
+          list[#list + 1] = { id = cand.id, name = cand.name, level = cand.level, score = cand.score }
+        end
+        list = M.collapse(list, names)
         for i = 1, math.min(#list, maxEmpty) do cands[i] = copyItem(list[i]) end
       end
       empties[#empties + 1] = {
@@ -171,8 +220,9 @@ function M.analyze(scan, config)
   local result = { upgrades = {}, empties = {}, unchecked = {} }
   local w = scan and scan.wearable
   if not w then return result end
-  result.upgrades = findUpgrades(scan, w, config)
-  result.empties, result.unchecked = findEmpties(scan, w, config)
+  local names = M.fullNames(scan)
+  result.upgrades = findUpgrades(scan, w, config, names)
+  result.empties, result.unchecked = findEmpties(scan, w, config, names)
   return result
 end
 

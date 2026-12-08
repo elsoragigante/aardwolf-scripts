@@ -11,13 +11,13 @@ T.test("snapshot: the fixtures' report", function(c)
   c.eq(lines, {
     "eqcheck",
     "Upgrades (1)",
-    "  body     Neophyte's Glyph-woven Shirt (10) -> a constable badge (35)  +25  4000199195",
+    "  body     Neophyte's Glyph-woven Shirt (10) -> a constable badge (lvl 17) (35)  +25  4000199195",
     "Empty slots",
     "  medal2, medal3, medal4: nothing you carry fits (from compare medal1)",
     "  second (from compare wielded):",
-    "      an ethereal blade (122)  4000257236",
-    "      Ego Crusher (112)  3997755035",
-    "      a Taureathean Battle Mace (104)  3998886115",
+    "      an ethereal blade (lvl 24) (122)  4000257236",
+    "      Ego Crusher (lvl 22) (112)  3997755035",
+    "      a Taureathean Battle Mace (lvl 20) (104)  3998886115",
     "Not checked: above (no compare table). Type 'eqcheck deep' to look them up with invdetails.",
     FOOTER,
   })
@@ -33,7 +33,7 @@ T.test("snapshot: with eqcheck deep results and a scan error", function(c)
   local lines = report.plain(report.build(analyze.analyze(scan, {}), scan, d, {}))
   c.eq({ lines[10], lines[11], lines[12], lines[13], lines[14] }, {
     "  above (from invdetails):",
-    "      an ethereal headpiece (7) (lvl 24) !anti-good  4000257235",
+    "      an ethereal headpiece (lvl 24) (7) !anti-good  4000257235",
     "eqcheck deep: ok, 34 of 34 items looked up (4 from cache), level unknown: not filtered",
     "scan error: compare head: timeout",
     FOOTER,
@@ -95,4 +95,22 @@ T.test("every segment has text and a color", function(c)
       c.truthy(type(s.text) == "string" and type(s.color) == "string", "segment")
     end
   end
+end)
+
+T.test("duplicates: one line with xN; all ids shown, or in the link's hover text", function(c)
+  local item = { id = 11, ids = { 11, 12 }, count = 2, name = "a make-shift shield", level = 24, score = 30 }
+  local a = { upgrades = { { slot = "shield", gain = 20, worn = { id = 9, name = "a buckler", score = 10 },
+    item = item } },
+    empties = { { flag = "medal", slots = { "medal2" }, from = "medal1", status = "ok",
+      candidates = { { id = 21, ids = { 21, 22, 23 }, count = 3, name = "a medal", level = 5, score = 4 } } } },
+    unchecked = {} }
+  local lines = report.plain(report.build(a, {}, nil, {}))
+  c.eq(lines[3], "  shield   a buckler (10) -> a make-shift shield (lvl 24) (30) x2  +20  11, 12")
+  c.eq(lines[6], "      a medal (lvl 5) (4) x3  21, 22, 23")
+  local built = report.build(a, {}, nil, { links = true })
+  c.eq(report.plain(built)[3], "  shield   a buckler (10) -> a make-shift shield (lvl 24) (30) x2  +20  11  [wear]")
+  local link
+  for _, s in ipairs(built[3]) do if s.link then link = s end end
+  c.eq(link.link, "wear 11")
+  c.eq(link.hint, "Click to send: wear 11 (2 identical: 11, 12)")
 end)
