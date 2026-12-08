@@ -1,0 +1,61 @@
+invdata
+keyring list
+keyring data
+inv filter potion
+inv filter pill
+inv filter food
+inv filter key
+inv filter container
+inv filter timers
+{invdata}
+3997374231,NK,@WDaily Blessing @CCampaign Reset Token@w,1,6,1,-1,-1
+3997374230,NK,@WDaily Blessing @YReset Token@w,1,6,1,-1,-1
+3984231587,GH,@C(@w!@C(@GGriffon's Blood@C)@w!@C)@w,1,8,0,-1,-1
+3889210617,,@YAylorian @CAcademy @Wcanoe@w,1,15,0,-1,-1
+3935674519,,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3935694769,,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3887193971,GH,@RVladia's @WShopping Bag@w,1,11,0,-1,-1
+3887164454,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164453,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164451,H,@CAcademy Refresh Potion@w,1,8,0,-1,-1
+3887164450,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+3887164449,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+{/invdata}
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > Your keyring holds:
+( 2) a small golden key (1)
+     a gate key (5)
+     (Hum) an employee's keyring (1)
+     a room key (1)
+     (Glow) (Hum) a thin dragonscale key (1)
+
+You have 6 items on your keyring.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > {keyring}
+4000542722,,a small golden key,1,13,0,-1,1194215
+4000542719,,a small golden key,1,13,0,-1,1194239
+3992813839,,a gate key,5,13,0,-1,655771
+3992825400,H,an employee's keyring,1,13,0,-1,656512
+3992689279,,a room key,1,13,0,-1,656704
+3992831877,GH,a thin dragonscale key,1,13,0,-1,657531
+{/keyring}
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >      (Glow) (Hum) (!(Griffon's Blood)!) (1)
+( 2) (Hum) Academy Black Lotus Potion (1)
+     (Hum) Academy Refresh Potion (1)
+( 2) (Hum) Academy Healing Potion (1)
+( 6) ** Items on Keyring **
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > ( 6) ** Items on Keyring **
+No items found with those filter options.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > ( 2) Master of Riddles (1)
+( 6) ** Items on Keyring **
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > ( 6) ** Items on Keyring **
+No items found with those filter options.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >      (Glow) (Hum) Vladia's Shopping Bag (1)
+( 6) ** Items on Keyring **
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > That is not a valid inventory filter argument. See 'help ifilter'.

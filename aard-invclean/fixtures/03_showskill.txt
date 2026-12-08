@@ -1,0 +1,29 @@
+showskill 24
+showskill 48
+--------------------------------------------------------
+      Levels for Cure critical (Sn: 24)   (Nofail Spell)
+--------------------------------------------------------
+Mage                Level : N/A
+Cleric              Level :  40
+Thief               Level : N/A
+Warrior             Level : N/A
+Ranger              Level : N/A
+Paladin             Level :  53
+Psionicist          Level : N/A
+--------------------------------------------------------
+You cannot use this spell.
+--------------------------------------------------------
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > --------------------------------------------------------
+         Levels for Fly (Sn: 48)   (Spell)
+--------------------------------------------------------
+Mage                Level :  36
+Cleric              Level : N/A
+Thief               Level : N/A
+Warrior             Level : N/A
+Ranger              Level : N/A
+Paladin             Level : N/A
+Psionicist          Level : N/A
+--------------------------------------------------------
+You cannot use this spell.
+--------------------------------------------------------

@@ -1,0 +1,46 @@
+invdata
+{invdata}
+4001813723,,a bright red ball,3,10,0,-1,-1
+4001833296,,a businesslike skirt,22,7,0,-1,-1
+4001833297,,a pair of high-heeled shoes,23,7,0,-1,-1
+4001833298,,a smart blouse,27,7,0,-1,-1
+4001833299,,a fashionable briefcase,27,7,0,-1,-1
+4001829148,,a suit jacket,33,7,0,-1,-1
+4001829149,,suit pants,34,7,0,-1,-1
+4001829150,,dress shoes,35,7,0,-1,-1
+4001829151,,a businesslike skirt,19,7,0,-1,-1
+4001829152,,a pair of high-heeled shoes,29,7,0,-1,-1
+4001829153,,a smart blouse,27,7,0,-1,-1
+4001829154,,a fashionable briefcase,27,7,0,-1,-1
+4001915200,,a businesslike skirt,22,7,0,-1,-1
+4001915201,,a pair of high-heeled shoes,28,7,0,-1,-1
+4001915202,,a smart blouse,27,7,0,-1,-1
+4001915203,,a fashionable briefcase,30,7,0,-1,-1
+3997374231,NK,@WDaily Blessing @CCampaign Reset Token@w,1,6,1,-1,-1
+3997374230,NK,@WDaily Blessing @YReset Token@w,1,6,1,-1,-1
+3984231587,GH,@C(@w!@C(@GGriffon's Blood@C)@w!@C)@w,1,8,0,-1,-1
+3889210617,,@YAylorian @CAcademy @Wcanoe@w,1,15,0,-1,-1
+3935674519,,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3935694769,,@CMa@cst@Cer @wof @GR@gi@Gddl@ge@Gs@w,1,14,0,-1,-1
+3887193971,GH,@RVladia's @WShopping Bag@w,1,11,0,-1,-1
+3887164454,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164453,H,@MAcademy Black Lotus Potion@w,1,8,0,-1,-1
+3887164451,H,@CAcademy Refresh Potion@w,1,8,0,-1,-1
+3887164450,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+3887164449,H,@YAcademy Healing Potion@w,1,8,0,-1,-1
+{/invdata}
+
+inv filter looted
+     a bright red ball (3)
+( 2) a businesslike skirt (22)
+     a pair of high-heeled shoes (23)
+( 3) a smart blouse (27)
+( 2) a fashionable briefcase (27)
+     a suit jacket (33)
+     suit pants (34)
+     dress shoes (35)
+     a businesslike skirt (19)
+     a pair of high-heeled shoes (29)
+     a pair of high-heeled shoes (28)
+     a fashionable briefcase (30)
+( 6) ** Items on Keyring **

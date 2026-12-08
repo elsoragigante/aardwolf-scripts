@@ -1,0 +1,100 @@
+-- invclean.messages: recognise single game messages about keeping, selling,
+-- dropping and sacrificing. Lua 5.1, no Mudlet APIs. Parse only: Session 1
+-- never sends any of these commands (later sessions will verify results).
+--
+-- Each function takes one line (a leading prompt is ignored) and returns a
+-- table or nil. Counts default to 1; "2 * name" gives count 2.
+--   keepAdded("Keep status added to 2 * Master of Riddles.")
+--     -> { kind = "keep", count = 2, name = "Master of Riddles" }
+--   sold("You sell 3 * a smart blouse to Master Weaponsmith Xena for 33 gold.")
+--     -> { kind = "sold", count = 3, name, keeper, gold = 33 }
+--   valueQuote("Xena tells you 'I would pay around 11 gold coins for a skirt.'")
+--     -> { kind = "value", keeper, gold = 11, name }
+--   notInterested("Xena is not interested in Aylorian Academy training boots.")
+--     -> { kind = "notInterested", keeper, name }
+--   dropped("You drop Aylorian Academy training boots.")
+--     -> { kind = "drop", count = 1, name }
+--   notImpressed("The Foundation is not impressed with Aylorian ... boots.")
+--     -> { kind = "notImpressed", god, name }   (the god's name varies)
+--   parse(line) -> the first of the above that matches, or nil
+local util = require("invclean.util")
+
+local M = {}
+
+local function body(line)
+  if type(line) ~= "string" then return nil end
+  return util.trim((util.stripPrompt(line)))
+end
+
+-- "2 * name" -> 2, "name"; "name" -> 1, "name".
+local function counted(s)
+  local n, rest = string.match(s, "^(%d+) %* (.+)$")
+  if n then return tonumber(n), rest end
+  return 1, s
+end
+
+function M.keepAdded(line)
+  local s = body(line)
+  if not s then return nil end
+  local what = string.match(s, "^Keep status added to (.+)%.$")
+  if not what then return nil end
+  local count, name = counted(what)
+  return { kind = "keep", count = count, name = name }
+end
+
+-- The name is matched greedily up to the LAST " to ", so an item name that
+-- contains " to " survives; a shopkeeper name containing " to " would not.
+function M.sold(line)
+  local s = body(line)
+  if not s then return nil end
+  local what, keeper, gold = string.match(s, "^You sell (.+) to (.-) for ([%d,]+) gold%.$")
+  if not what then return nil end
+  local count, name = counted(what)
+  return { kind = "sold", count = count, name = name, keeper = keeper, gold = util.number(gold) }
+end
+
+function M.valueQuote(line)
+  local s = body(line)
+  if not s then return nil end
+  local keeper, gold, name = string.match(s,
+    "^(.-) tells you 'I would pay around ([%d,]+) gold coins? for (.+)%.'$")
+  if not keeper then return nil end
+  return { kind = "value", keeper = keeper, gold = util.number(gold), name = name }
+end
+
+function M.notInterested(line)
+  local s = body(line)
+  if not s then return nil end
+  local keeper, name = string.match(s, "^(.-) is not interested in (.+)%.$")
+  if not keeper or keeper == "" then return nil end
+  return { kind = "notInterested", keeper = keeper, name = name }
+end
+
+function M.dropped(line)
+  local s = body(line)
+  if not s then return nil end
+  local what = string.match(s, "^You drop (.+)%.$")
+  if not what then return nil end
+  local count, name = counted(what)
+  return { kind = "drop", count = count, name = name }
+end
+
+function M.notImpressed(line)
+  local s = body(line)
+  if not s then return nil end
+  local god, name = string.match(s, "^(.-) is not impressed with (.+)%.$")
+  if not god or god == "" then return nil end
+  return { kind = "notImpressed", god = god, name = name }
+end
+
+local ORDER = { "keepAdded", "sold", "valueQuote", "notInterested", "dropped", "notImpressed" }
+
+function M.parse(line)
+  for _, fn in ipairs(ORDER) do
+    local r = M[fn](line)
+    if r then return r end
+  end
+  return nil
+end
+
+return M

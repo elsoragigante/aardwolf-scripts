@@ -1,0 +1,43 @@
+invdata 3887193971
+invdetails 3887164449
+invdetails 3887164453
+invdetails 3984231587
+invdetails 3935674519
+invdetails 3887193971
+invdetails 3992813839
+invdetails 3997374231
+{invdata 3887193971}
+3996271343,NGH,@x226x|| @x048A MAGIC SCHOOL BUS @x226||x@w,1,20,1,-1,-1
+3984220121,,an entry pass,1,10,0,-1,-1
+3984232537,,a fishing permit,10,10,0,-1,-1
+3992824926,G,a Pet Store Employee ID Card,1,10,0,-1,-1
+3885544000,,an @RAardwolf @YNewbie Guide @D- @WUnedited@w (type @Rread newguide@w),1,6,0,-1,-1
+3887586543,H,@YAylorian @CAcademy @Wportal@w,1,20,0,-1,-1
+{/invdata}
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] > {invdetails}
+{invheader}3887164449|1|Potion|10|2||hum, magic, nosell, burn-proof, v3|||||||0
+{spells}1|20|24|24|24|0|0
+{/invdetails}
+{invdetails}
+{invheader}3887164453|1|Potion|10|2||hum, magic, nosell, burn-proof, v3|||||||0
+{spells}1|10|90|90|90|0|0
+{/invdetails}
+{invdetails}
+{invheader}3984231587|1|Potion|150|1||glow, hum, magic, v3, searchable|||||||0
+{spells}1|1|48|0|0|0|0
+{/invdetails}
+{invdetails}
+{invheader}3935674519|1|Food|1|1|hold|magic, v3|||||||0
+{food}90
+{/invdetails}
+{invdetails}
+{invheader}3887193971|1|Container|2000|1||glow, hum, magic, burn-proof, v3|||||||0
+{container}300|20|14|6|12|7|80
+{/invdetails}
+{invdetails}
+{invheader}3992813839|5|Key|1|1||v3, onkeyring|||Expires in 7 days and 14:08:31||||0
+{/invdetails}
+{invdetails}
+{invheader}3997374231|1|Treasure|0|1|hold|unique, magic, held, burn-proof, nolocate, solidified, resonated, illuminated, nosteal, noreown, v3, staticchecked, luasec|Redmond|The Wolf Administration|||||0
+{/invdetails}
