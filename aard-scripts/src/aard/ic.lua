@@ -254,6 +254,10 @@ function IC:readyModel(cb)
   local function done(ok, why)
     if self.modelWait ~= token then return end
     self.modelWait = nil
+    -- After a read, the deep scan keeps its pace from it (as aard-invclean's
+    -- own scanner did): lines still arriving with that reply are never taken
+    -- for an invdetails reply.
+    if needs ~= "ok" then self.scanner.lastSend = self.clock() end
     cb(ok, why)
   end
   self.modelWait = token

@@ -158,15 +158,6 @@ end
 ---------------------------------------------------------------------------
 -- The package script on a fake game holding this inventory.
 
-function M.home(name)
-  local h = T.root .. "/build/test-inveq-" .. name
-  os.execute('rm -rf "' .. h .. '" && mkdir -p "' .. h .. '/aard-invclean-data"')
-  local f = assert(io.open(h .. "/aard-invclean-data/rules.lua", "w"))
-  f:write("return { sellTypes = { 10 } }\n")
-  f:close()
-  return h
-end
-
 function M.newWorld()
   local world = { rows = M.rowStrings() }
   local function find(idstr)
@@ -206,19 +197,18 @@ function M.newWorld()
   return world
 end
 
--- opts.api: a stub inveq.api to publish as the `inveq` global (nil: not installed).
+-- opts.api: a stub inveq.api (nil: not installed). Session C setup change:
+-- the package is aard-scripts (tests/icglue.lua); the stub stands in for the
+-- built-in eqcheck's in-process API (aard.ic's eqFn), where aard-invclean
+-- found it in the `inveq` global. Data in aard-scripts-data; invmon on.
 function M.fresh(name, opts)
   opts = opts or {}
-  local packager = require("packager")
-  local fakemudlet = require("fakemudlet")
+  local IG = require("icglue")
   local world = M.newWorld()
-  local responses = setmetatable({}, { __index = function() return world.respond end })
-  local fm = fakemudlet.new{ home = M.home(name), responses = responses }
-  if opts.api then fm.env.inveq = { api = opts.api } end
-  fm:load(packager.script(T.root, "test"))
-  fm.env.invclean.config.deepMax = 100
-  fm:gmcpStatus(M.LEVEL)
-  return fm, world
+  local fm, h = IG.fresh("inveq-" .. name, { respond = world.respond, rows = function() return world.rows end,
+    eq = opts.api, gmcpLevel = M.LEVEL, config = opts.config, invmon = opts.invmon })
+  fm.env.aard.config.deepMax = 100
+  return fm, world, h
 end
 
 function M.out(fm) return table.concat(fm.echoed) end

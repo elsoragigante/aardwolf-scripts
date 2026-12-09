@@ -11,7 +11,9 @@
 --     eq = nil (the built-in eqcheck is taken away: aard-invclean's tests ran
 --          without aard-inveq) | "builtin" (the real one; the world must answer
 --          wearable/eqdata/compare) | a stub inveq.api table (ic_inveqworld.stubApi),
---     rules = "return { ... }" (default: sellTypes { 10 }, as the old tests),
+--     rules = "return { ... }" (default: sellTypes { 10 }, as the old tests;
+--             false: no rules file, the template is written on first use),
+--     home = path, keepHome = true: reuse a home (a reload keeps its files),
 --     config = "return { ... }",
 --     files = { ["aard-invclean-data/marks.lua"] = text, ... },
 --     globals = { ... }, gmcpLevel = n, latency = s,
@@ -80,8 +82,12 @@ end
 function M.fresh(name, opts)
   opts = opts or {}
   local home = T.root .. "/build/test-ic-" .. name
-  os.execute('rm -rf "' .. home .. '" && mkdir -p "' .. home .. '/aard-scripts-data"')
-  write(home .. "/aard-scripts-data/rules.lua", opts.rules or "return { sellTypes = { 10 } }\n")
+  if opts.home then home = opts.home end
+  if not opts.keepHome then os.execute('rm -rf "' .. home .. '"') end
+  os.execute('mkdir -p "' .. home .. '/aard-scripts-data"')
+  if opts.rules ~= false and not opts.keepHome then
+    write(home .. "/aard-scripts-data/rules.lua", opts.rules or "return { sellTypes = { 10 } }\n")
+  end
   if opts.config then write(home .. "/aard-scripts-data/config.lua", opts.config) end
   for rel, text in pairs(opts.files or {}) do write(home .. "/" .. rel, text) end
   local state = { invmon = "off" }
