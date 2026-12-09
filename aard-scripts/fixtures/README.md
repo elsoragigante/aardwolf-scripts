@@ -71,9 +71,14 @@ Each family's own `fixtures/README.md` documents them.
 | `from-invclean/02_batch_details.txt` | `aard-invclean/fixtures/02_batch_details.txt` | `{invdata 3887193971}` (6 rows) |
 | `from-invclean/04_post_hunt_listing.txt` | `aard-invclean/fixtures/04_post_hunt_listing.txt` | parser counts (28 rows) |
 | `from-invclean/07_unkept_and_boots_refusal.txt` | `aard-invclean/fixtures/07_unkept_and_boots_refusal.txt` | parser counts (13 rows, K flags) |
+| `from-invclean/*.txt` (the other 12 files, 00-15, Session C) | `aard-invclean/fixtures/` (same names) | aard-invclean's ported tests (`tests/test_ic_*.lua`): help texts, invdetails, the by-id keep/sell/drop/sacrifice sessions, the clean batch, fixture 15's eqcheck (see aard-invclean's `fixtures/README.md` for each) |
 | `from-inveq/eqdata.txt` | `aard-inveq/fixtures/eqdata.txt` | `{eqdata}` (25 rows) for the seeding replay |
 | `from-inveq/*.txt` (the other 22 files, Session B) | `aard-inveq/fixtures/` (same names) | aard-inveq's ported tests and the eqcheck game in `tests/eqworld.lua`: `wearable.txt`, `invdata.txt`, `invdetails.txt`, every `compare_*.txt` (see aard-inveq's `fixtures/README.md` for each) |
 
+## Privacy rule for new captures
+
+New fixtures (from Session C on) replace other players' names with `Player1`, `Player2`, ... (and say so in their entry here). Existing fixtures are never edited. The repository is public.
+
 ## Not yet captured
 
-invmon actions 3 (drop/sell/give), 7 (consume), 9/10 (vault), 11/12 (keyring). Their tests are synthetic.
+invmon actions 3 (drop/sell/give), 7 (consume), 9/10 (vault), 11/12 (keyring). Their tests are synthetic; 0.3.0 collects samples in `aard-scripts-data/unverified-events.log` (docs/mudlet.md). Also not captured: a by-id sell/keep/drop with invmon on (the order of tag and message), and a full compare sweep from the debug console (planned `mudlet_02_compare_sweep.txt`).

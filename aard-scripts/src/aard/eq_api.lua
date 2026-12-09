@@ -3,9 +3,11 @@
 -- no Mudlet APIs. Ported from aard-inveq 0.5.1 (inveq.api).
 --
 -- aard-invclean 0.5.x calls inveq.api.getCandidates through the `inveq`
--- global; when aard-inveq is not installed, aard-scripts publishes this table
--- there (docs/api.md, "The inveq shim"). TO BE REMOVED in Session C/D, once
--- aard-invclean runs on aard-scripts' own model (aard-scripts/CLAUDE.md).
+-- global; while the OLD aard-invclean is installed, aard-scripts publishes
+-- this table there (docs/api.md, "The inveq shim"). That publication is TO
+-- BE REMOVED in Session D, with the old packages. The table itself stays:
+-- since Session C aard.ic calls the same functions in process
+-- (aard.eq's q.api.public) for GEAR-CANDIDATE.
 --
 --   local state = eqapi.new{
 --     isBusy      = function() -> true while eq or the engine reads,

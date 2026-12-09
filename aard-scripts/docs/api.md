@@ -8,7 +8,7 @@ For the later sessions of this package (B: aard-inveq's features, C: aard-invcle
 - Views return copies; changing them never changes the model.
 - Callbacks run exactly once, inside `pcall`, never synchronously (always on a later timer tick).
 - Nothing in the API sends anything except what `ensure` (a full scan) and `verify` (one `invdata`, or a full scan when the model is empty or uncertain) need.
-- **Caches serve display and planning. Every mutating action (Sessions B-C) must call `verify` immediately before acting and revalidate its targets against the result** (present, same name/level/type/flags where it matters). Session B's one mutating action, the [wear] link, does (`aard.eq.wearClick`).
+- **Caches serve display and planning. Every mutating action must re-read the item's place immediately before acting (`verify`, or `engine:verifyScopes` for one scope) and revalidate its targets against the result** (present, in the same place, same name/level/type/flags and category where it matters). The [wear] link does (`aard.eq.wearClick`, Session B); so does every invclean sell/keep/drop+sacrifice (`aard.ic`, Session C, below).
 
 ## Items
 
@@ -74,9 +74,24 @@ An entry is `expected` (not drift) when the model item was dirty or an event tou
 - `engine:addFeeder(f)`, `engine:claim(kind)` / `engine:release(job)`, `engine:readScopes(scopes, cb)` (internal, for `aard.eq`; see `src/aard/engine.lua`). `readScopes({ "carried", "worn" })` is eqcheck's cheap refresh: one `invdata`, one `eqdata`, applied with `applyScope` (so `generation` / `gearGeneration` move exactly when something changed), events during the read replayed, no drift recorded (the caller reads because the model may be behind).
 - `isBusy()` is also true while eqcheck, a deep lookup or a recording runs.
 
-## The `inveq` shim (aard-inveq's API, version 1) — TO BE REMOVED in Session C/D
+## Session C additions (invclean)
 
-While aard-inveq is **not** installed, aard-scripts publishes the global
+Engine (`src/aard/engine.lua`), internal, for `aard.ic`:
+
+- `engine:verifyScopes(scopes, opts, cb)`: re-read `scopes` (normally ONE: `"carried"` = `invdata`, or `{ bag = id }` = `invdata <id>`), apply them to the model (`applyScope`), replay the events of the read, and call back with `{ status, ok, added, removed, changed, sent, error }`. An entry is `expected` when an event touched the id during the read, the item was dirty, or `opts.expected[id]` (ids our own actions changed). `opts.drift = true` writes unexpected entries to drift.log (`opts.label`). invclean passes `drift` only while invmon is on (without events every difference is normal).
+- `engine.scopeReadAt[key]`: when a scope was last read and applied (`"carried"`, `"worn"`, `"keyring"`, `"bag:<id>"`; `engine.scopeKey(scope)`); every scan, verify, read and refresh records it.
+- `engine:onEvent(fn)`: `fn(ev)` after each `{invmon}` / `{invitem}` tag was applied (returns a remove function). invclean's confirmations use it.
+- `engine:noteDrift(label, lines)`: a drift.log entry that is not a diff (a missing or wrong invmon confirmation).
+- `engine:hideNextPrompt()`: called right before a mutating send that follows our own read; the bare prompt closing the read is hidden.
+- `engine.unverified` (`aard.unverified`): samples of invmon actions without a real capture to `unverified-events.log` (docs/mudlet.md).
+
+The in-process gear analysis: `aard.ic` asks `aard.eq.api.public.getCandidates({}, cb)` (the table below, called directly, never through the global) through aard-invclean's own client (`ic_gear.inveqCandidates`, its `inveqTimeoutSec` watchdog). So the answer is exactly eqcheck's lists, from the same analysis cache (a cached analysis costs zero commands), with the same busy/timeout/maxAge rules.
+
+invclean's verify rule (`IC:verifyStep`): before each action one `verifyScopes` read of where the model has the item (unless `verifyEvery` > 1 and this step is not due, see README); then the item must still be carried, with the name, level, type, flags and category it had in the plan, and pass aard-invclean's `actions.revalidate` on the fresh model. A difference the model expected skips the item (nothing sent, "re-planned"); one it did not expect stops the run as an anomaly. drift.log gets the unexpected differences (with invmon on).
+
+## The `inveq` shim (aard-inveq's API, version 1) — the global is published only for the old aard-invclean; TO BE REMOVED in Session D
+
+**Since 0.3.0** the global is published only while the OLD aard-invclean is installed (its only client) and aard-inveq is not; our own invclean calls the same table in process. Before 0.3.0: while aard-inveq is **not** installed, aard-scripts published the global
 
 ```lua
 inveq = { _package = "aard-scripts", api = { version = 1, getCandidates = fn, isBusy = fn } }
@@ -91,4 +106,4 @@ with exactly the contract of `aard-inveq/docs/api.md` (version 1), so aard-invcl
 - `isBusy()`: `true` while any of the above runs.
 - No `teardown` field: aard-inveq's own script calls `inveq.teardown()` on whatever `inveq` it finds.
 
-**Removal plan:** Session C moves aard-invclean onto `aard.eq` directly; then the shim (`inveq` global, the `eq_api` publication, the `inveq` alias) goes. Session D removes it at the latest, with the old packages.
+**Removal plan:** Session C moved invclean onto `aard.eq` directly (in process) and limited the global to the old aard-invclean. Session D removes the publication (`syncShim` and `aard.inveqShim` in `mudlet/main.lua`) with the old packages; `eq_api` stays as the in-process API. The `inveq` alias is aard-inveq's command set and stays.

@@ -102,13 +102,39 @@ container_01 (invmon off): `keep`, `put <id> <bag>`, `invdata <bag>` shows `3887
 
 `Global Quest: ...`, `INFO: 1 minute of bonus experience remaining.`, gold and experience lines appear between commands; they produce no tags and are never touched.
 
-### Autosacrifice reply (for Session C)
+### Autosacrifice reply
 
-`The Foundation gives you 13 gold coins for the earth covered corpse of a lizardman hunter.` (invmon_02) has exactly the shape of a rewarded item sacrifice (`The Foundation gives you 6 gold coins for a bright orange suit.`, aard-invclean fixtures 12/13). A reply parser for a mutating `sacrifice <id>` must match the item NAME being sacrificed, never only the sentence shape: an autosacrifice arriving during an action would otherwise be taken as its reply.
+`The Foundation gives you 13 gold coins for the earth covered corpse of a lizardman hunter.` (invmon_02) has exactly the shape of a rewarded item sacrifice (`The Foundation gives you 6 gold coins for a bright orange suit.`, aard-invclean fixtures 12/13). Since 0.3.0 invclean matches every reply by the item NAME: a sacrifice-shaped line naming something else is skipped (`ic_messages.unrelated`), never taken for the reply (below).
 
-## Interaction with aard-invclean (installed side by side)
+## Interaction with the old aard-invclean (installed side by side)
 
-Mudlet's `deleteLine()` is visual only: every trigger still sees the line. aard-invclean's executor judges the reply to `keep/sell/drop/sacrifice <id>` strictly (every non-blank line must be an expected message), so with invmon on, `{invitem}` after `keep` and (presumably) `{invmon}3` after sell/drop/sacrifice would make it stop with "unrecognized reply". Therefore `autoInvmon` does not turn invmon on while the global `invclean` exists (one line says so; `invmonWithInvclean = true` overrides). `aard invmon on` still works; turn it off before invclean acts. Session C removes the problem.
+Mudlet's `deleteLine()` is visual only: every trigger still sees the line. aard-invclean 0.5.0's executor judges the reply to `keep/sell/drop/sacrifice <id>` strictly (every non-blank line must be an expected message), so with invmon on, `{invitem}` after `keep` and (presumably) `{invmon}3` after sell/drop/sacrifice would make it stop with "unrecognized reply". Therefore, while the old package's global `invclean` exists, `autoInvmon` does not turn invmon on (since 0.3.0 silently: the coexistence line says the old package is installed; `aard status` shows why). `invmonWithInvclean` is obsolete since 0.3.0: still read without a warning, ignored. `aard invmon on` still works; turn it off before the old invclean acts.
+
+## invclean's actions and replies (Session C)
+
+The four by-id commands and their reply texts are aard-invclean's (its docs/formats.md, "Object ids and the by-id commands" and "Replies the executor accepts"; fixtures 06-14, copied to `fixtures/from-invclean/`): `sell <id>` → `You sell <name> to <keeper> for N gold.` or `<keeper> is not interested in <name>.`; `keep <id>` → `Keep status added to <name>.` + the NOTE paragraph; `drop <id>` → `You drop <name>.` (the sacrifice is sent at once); `sacrifice <id>` → `<god> is not impressed with <name>.`, `<god> gives you N gold coins for <name>.`, or `<name> crumbles into dust.`. Exactly one such line naming the item, nothing else; anything else stops the run.
+
+What changed with the model (0.3.0):
+
+- **Tags are never reply text.** `{invmon}...` and `{invitem}...` are cut out of every line before it is judged (they may share a line with the prompt or the message); a line that is only tags is skipped.
+- **Unrelated lines are skipped, by exact shape** (`ic_messages.UNRELATED`, from fixtures/invmon_02): `<mob> is DEAD!!`, `You receive N experience points.`, `You receive N bonus experience points ...`, `You have N daily blessing bonus experience kills remaining.`, `You get N gold coins from ...`, `You get <item> from <...corpse...>.`, and a sacrifice-shaped line (`... gives you N gold coins for X.` / `... is not impressed with X.`) when X is not the item's name. They go to actions.log as `IGNORED`. Any other line is still an anomaly (strict, as before).
+- **invmon confirms** (with invmon on), checked before the next action and at the end of the run: a sale or a drop must produce `{invmon}3,<id>,...` for that id; a keep an `{invitem}` row of that id with K; a refusal no `{invmon}3`. A missing or wrong event is written to drift.log (with the last events) and actions.log (`CONFIRM`), and the next action is verified first; it never stops a run whose reply text was clear. **Unconfirmed:** whether sell/drop really print `{invmon}3`, and in which order relative to the message (the tests put the tag before, after, and on the prompt's line).
+- **The verify read** before each action is a plain `invdata` (or `invdata <bag id>`), parsed like any other (above). Its closing bare prompt is hidden when the action follows (0.3.0); so is the one after the [wear] link's re-read.
+
+### `unverified-events.log` (not a game format)
+
+`<profile>/aard-scripts-data/unverified-events.log`, written for the invmon actions that have no real capture yet (3, 7, 9, 10, 11, 12), at most 5 samples per action per session (a package load), rotated like drift.log:
+
+```
+=== 2026-12-08 14:03:11  {invmon} action 3 (no real capture yet)
+    <the line two before>
+    <the line before>
+>>> {invmon}3,4100000011,-1,-1
+    You sell a bright red ball to Master Weaponsmith Xena for 1 gold.
+    <the line after that>
+```
+
+Paste it back so these actions can move to "Seen" in the table above.
 
 ## eqcheck's reads (Session B)
 
@@ -131,7 +157,9 @@ So `wear <id> <slot>` on an occupied slot removes what is there first (the remov
 
 ## Still unconfirmed
 
-- invmon actions 3, 7, 9, 10, 11, 12 (and whether selling/giving/dropping all use 3).
+- invmon actions 3, 7, 9, 10, 11, 12 (and whether selling/giving/dropping all use 3); `unverified-events.log` collects samples (above).
+- Whether a by-id sell/drop/sacrifice/keep prints its tag before or after the message, or on the prompt's line (all three are handled).
+- The reply to a refused `sell <id>` and to selling outside a shop (aard-invclean's "Still ASSUMED").
 - Whether buying from a shop prints the same `{invitem}` + `{invmon}4` pair as looting.
 - Whether `{invitem}` ever appears for other changes (enchanting, timers, flags changing on their own).
 - Whether a tag can share a line with other text (handled, never seen).

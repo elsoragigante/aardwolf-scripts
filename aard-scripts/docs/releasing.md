@@ -6,14 +6,14 @@ aard-scripts is published as a GitHub Release: a `.mpackage` file plus its `.sha
 
 - Versions: any session changing shipped behavior bumps the aard-scripts version in the packager only (pre-1.0: minor for a new feature/module/migration step, patch for fixes; no bump for docs/tests/tooling-only changes) and adds a CHANGELOG.md entry in the same commit. Code sessions never create tags or releases and never push tags.
 - Releases are decided by the maintainer's chat advisor and executed by the user. A release happens only when: all tests pass, the user has run the Mudlet checklist and confirmed it, and the version is a milestone or contains a fix a tester would hit. Planned: no release for 0.2.x; first public beta v0.3.0-beta.1 after the invclean migration (Session C); 1.0.0 only after a multi-week beta without blocking bugs and real captures of the currently unverified invmon events (drop/sell, consume, vault, keyring).
-- Tags: v<version>-beta.N (or -alpha.N/-rc.N) for pre-releases, v<version> for stable. Beta numbers increment for tester-relevant fixes only.
+- Tags: v<version>-beta.N (or -alpha.N/-rc.N) for pre-releases, v<version> for stable. The tag always follows the packager version (decided December 2026): a tester-relevant fix bumps the patch version and the next tag is, for example, `v0.3.1-beta.1`; the `-beta.N` number goes above 1 only when the same version is released again (for example after a bad build).
 - aard-baseui is not part of releases.
 
 ### What this means in practice
 
 - The version is `VERSION` in `aard-scripts/tools/packager.lua`, always plain `X.Y.Z`. The `-beta.N` part exists only in the tag; the workflow stamps it into the built package (`build.lua --version`), the source never carries it.
 - A version bump and its `## [X.Y.Z] - YYYY-MM-DD` section in `aard-scripts/CHANGELOG.md` go in the same commit. Until then, changes are listed under `## [Unreleased]`; the bump renames that section.
-- The workflow requires the tag's `X.Y.Z` to equal `VERSION`. So under the policy above, a fix made after `v0.3.0-beta.1` bumps the version to 0.3.1 and the next tag is `v0.3.1-beta.1`; `v0.3.0-beta.2` is only possible for a commit that leaves `VERSION` at 0.3.0 (for example a rebuild after a docs or tooling fix). Whether fixes during a beta should instead keep the version and only raise the beta number is an open question for the maintainer's advisor; it is not decided here.
+- The workflow requires the tag's `X.Y.Z` to equal `VERSION`, and the tag always follows the packager version (decided): a fix made after `v0.3.0-beta.1` bumps the version to 0.3.1 (with its CHANGELOG section) and the next tag is `v0.3.1-beta.1`. `v0.3.0-beta.2` exists only when 0.3.0 itself is released again, for example after a bad build or a rebuild following a docs or tooling fix that leaves `VERSION` at 0.3.0.
 - The release notes come from the CHANGELOG section `## [<full tag version>]` if one exists, else `## [X.Y.Z]`, else the commit subjects touching `aard-scripts/` since the previous tag.
 
 ## What the workflow does

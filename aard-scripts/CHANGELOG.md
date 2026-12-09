@@ -6,6 +6,27 @@ None of the versions below was published as a release: they were built from the 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+Session C: aard-invclean 0.5.0's features run on the shared inventory model. Not yet run in Mudlet.
+
+### Added
+- `invclean` (plan [all], clean, dispose, mark, unmark, marks [clear confirm], keep <id>, deep, cache [clear], rules, stop, log, debug, help, and the report): the same categories, rules file, marks, confirmation screens, stop-on-anomaly, actions.log and unknown-replies.txt, and the same text as aard-invclean 0.5.0 for the same data.
+- Carried items, keys and bag contents come from the model: a second `invclean plan` with invmon events on sends no command; without events only what is older than `eqFreshSec` is read again.
+- GEAR-CANDIDATE comes from the built-in eqcheck in process (same analysis cache as `eqcheck`), not through the `inveq` global.
+- A verify read before every mutating action (`sell`, `keep`, `drop` + its `sacrifice`): one `invdata` (or `invdata <bag>`), applied to the model, and the item re-checked (still carried, same name, flags and category). A change the model expected skips the item; one it did not expect stops the run and is written to drift.log. New setting `verifyEvery` (default 1).
+- invmon events confirm each result (`{invmon}3` for a sale or drop, `{invitem}` with K for a keep); a missing or wrong one goes to drift.log and actions.log, never stops.
+- `<profile>/aard-scripts-data/unverified-events.log`: the first 5 samples per session of each invmon action without a real capture (3, 7, 9, 10, 11, 12), with two lines before and after.
+- One-time import of `<profile>/aard-invclean-data/` (config.lua keys, rules.lua, marks.lua, cache.lua) into `aard-scripts-data/`, one line; the old files are never changed.
+- The send allowlist now includes invclean's four by-id actions (`sell|keep|drop|sacrifice <id>`), passed by the gate only from the action executor. `destroy` is never sent.
+
+### Changed
+- invmon is turned on at the first prompt unless the OLD aard-invclean is installed (then it stays off and nothing else is printed). `invmonWithInvclean` is obsolete: still read without a warning, ignored.
+- Replies to actions are matched by item name: `{invmon}`/`{invitem}` lines and a kill's lines (death, experience, loot, the corpse's autosacrifice) during an action are skipped, never an anomaly. Any other unknown line still stops the run.
+- The `inveq` compatibility shim is published only while the old aard-invclean is installed (its only client). To be removed in Session D.
+- The bare prompt that closes the [wear] link's re-read (and invclean's verify reads) is hidden; `invclean plan` leaves no bare prompts or raw tags (aard-invclean left four).
+- While the old aard-invclean is installed the built-in invclean does not load (one line); in either load order.
+
 ## [0.2.2] - 2026-12-08
 
 ### Fixed
