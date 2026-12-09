@@ -1,0 +1,133 @@
+keep bag
+keep griffon
+keep all.riddles
+keep canoe
+Keep status added to Vladia's Shopping Bag.
+**NOTE: This is NOT the same as a 'keepflag' which is a trivia point
+        option that makes an item not count towards your item limit.
+
+[833/833hp 609/609mn 837/957mv 45qt 141tnl] >
+Keep status added to (!(Griffon's Blood)!).
+**NOTE: This is NOT the same as a 'keepflag' which is a trivia point
+        option that makes an item not count towards your item limit.
+
+[833/833hp 609/609mn 837/957mv 45qt 141tnl] > Keep status added to 2 * Master of Riddles.
+
+[833/833hp 609/609mn 837/957mv 45qt 141tnl] > Keep status added to Aylorian Academy canoe.
+**NOTE: This is NOT the same as a 'keepflag' which is a trivia point
+        option that makes an item not count towards your item limit.
+
+[833/833hp 609/609mn 837/957mv 45qt 141tnl] >
+
+Market: Bid of 6,550,000 gold on Bejito Fantasy Series Collector's Card (Level 201, Num 67913)
+Market: Less than 15 minutes remaining on this item.
+Market: Bid of 6,550,000 gold on Domain Fantasy Series Collector's Card (Level 201, Num 67914)
+Market: Less than 15 minutes remaining on this item.
+
+inv
+You are carrying:
+     a bright red ball (3)
+( 2) a businesslike skirt (22)
+     a pair of high-heeled shoes (23)
+( 3) a smart blouse (27)
+( 2) a fashionable briefcase (27)
+     a suit jacket (33)
+     suit pants (34)
+     dress shoes (35)
+     a businesslike skirt (19)
+     a pair of high-heeled shoes (29)
+     a pair of high-heeled shoes (28)
+     a fashionable briefcase (30)
+     (K) (Nolocate) Daily Blessing Campaign Reset Token (1)
+     (K) (Nolocate) Daily Blessing Reset Token (1)
+     (K) (Glow) (Hum) (!(Griffon's Blood)!) (1)
+     (K) Aylorian Academy canoe (1)
+( 2) (K) Master of Riddles (1)
+     (K) (Glow) (Hum) Vladia's Shopping Bag (1)
+( 2) (Hum) Academy Black Lotus Potion (1)
+     (Hum) Academy Refresh Potion (1)
+( 2) (Hum) Academy Healing Potion (1)
+( 6) ** Items on Keyring **
+
+[833/833hp 609/609mn 837/957mv 45qt 141tnl] >
+
+Someone gets his groove on.
+
+>>> Retskcirt has reincarnated to Ogre Venomist. <<<
+
+You remove Aylorian Academy training boots from your feet.
+You wear a pair of high-heeled shoes on your feet.
+
+[833/833hp 614/614mn 927/957mv 44qt 141tnl] >
+keep all.potion
+Keep status added to 2 * Academy Black Lotus Potion.
+Keep status added to Academy Refresh Potion.
+Keep status added to 2 * Academy Healing Potion.
+
+[833/833hp 614/614mn 957/957mv 44qt 141tnl] >
+inv
+You are carrying:
+     Aylorian Academy training boots (1)
+     a bright red ball (3)
+( 2) a businesslike skirt (22)
+     a pair of high-heeled shoes (23)
+( 3) a smart blouse (27)
+( 2) a fashionable briefcase (27)
+     a suit jacket (33)
+     suit pants (34)
+     dress shoes (35)
+     a businesslike skirt (19)
+     a pair of high-heeled shoes (29)
+     a fashionable briefcase (30)
+     (K) (Nolocate) Daily Blessing Campaign Reset Token (1)
+     (K) (Nolocate) Daily Blessing Reset Token (1)
+     (K) (Glow) (Hum) (!(Griffon's Blood)!) (1)
+     (K) Aylorian Academy canoe (1)
+( 2) (K) Master of Riddles (1)
+     (K) (Glow) (Hum) Vladia's Shopping Bag (1)
+( 2) (K) (Hum) Academy Black Lotus Potion (1)
+     (K) (Hum) Academy Refresh Potion (1)
+( 2) (K) (Hum) Academy Healing Potion (1)
+( 6) ** Items on Keyring **
+
+[833/833hp 614/614mn 957/957mv 44qt 141tnl] >
+n
+n
+Starlight Way - West
+  Travelling along the starry path, you can see the bustling activity of
+the market district to the north.  Just ahead, you can see Xena the
+weaponmaster peddling her wares.
+
+[ Exits: north east south west ]
+
+[833/833hp 614/614mn 957/957mv 44qt 141tnl] > (*) Xena's Weapon Parlor (G)
+  Xena, Andolor's most famous weaponsmith, stands next to a large forge.
+She is speaking with a troll who is testing the feel of a blade in his hand.
+Many daggers, swords, flails, and maces sit in racks all neatly organized
+for customer access.  A trellis covers this platform, supported by beams
+based at each of the four corners.  Various staves and polearms are
+suspended from the trellis by large hooks.  A ramp to the north will take
+you to a higher platform, while the eastern ramp takes you to a lower one.
+
+[ Exits: north east south ]
+(Flying) (White Aura) Xena, the master weaponsmith, stands before you, trying to sell you a blade.
+
+[833/833hp 614/614mn 957/957mv 44qt 141tnl] >
+value ball
+Master Weaponsmith Xena tells you 'I would pay around 1 gold coin for a bright red ball.'
+
+[833/833hp 614/614mn 957/957mv 44qt 141tnl] >
+
+value skirt
+Master Weaponsmith Xena tells you 'I would pay around 11 gold coins for a businesslike skirt.'
+
+[833/833hp 614/614mn 957/957mv 43qt 141tnl] >
+sell all
+You sell a bright red ball to Master Weaponsmith Xena for 1 gold.
+You sell 3 * a businesslike skirt to Master Weaponsmith Xena for 28 gold.
+You sell 2 * a pair of high-heeled shoes to Master Weaponsmith Xena for 24 gold.
+You sell 3 * a smart blouse to Master Weaponsmith Xena for 33 gold.
+You sell 3 * a fashionable briefcase to Master Weaponsmith Xena for 33 gold.
+You sell a suit jacket to Master Weaponsmith Xena for 16 gold.
+You sell suit pants to Master Weaponsmith Xena for 16 gold.
+You sell dress shoes to Master Weaponsmith Xena for 16 gold.

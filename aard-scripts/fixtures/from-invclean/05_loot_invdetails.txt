@@ -1,0 +1,32 @@
+invdetails 4001813723
+invdetails 4001833296
+invdetails 4001833299
+invdetails 4001829148
+invdetails 4001829150
+invdetails 4001833298
+{invdetails}
+{invheader}4001813723|3|Trash|3|20||v3|||||||0
+{/invdetails}
+{invdetails}
+{invheader}4001833296|22|Armor|22|20|legs|magic, anti-evil, v3||||2|||10
+{statmod}Intelligence|1
+{statmod}Mana|5
+{/invdetails}
+{invdetails}
+{invheader}4001833299|27|Armor|27|20|shield|magic, anti-evil, v3||||2|||0
+{statmod}Mana|5
+{/invdetails}
+{invdetails}
+{invheader}4001829148|33|Armor|33|50|torso|magic, anti-evil, v3||||2|||30
+{statmod}Constitution|2
+{statmod}Hit points|15
+{/invdetails}
+{invdetails}
+{invheader}4001829150|35|Armor|33|40|feet|magic, anti-evil, v3||||2|||0
+{statmod}Moves|100
+{/invdetails}
+{invdetails}
+{invheader}4001833298|27|Armor|27|20|arms|magic, anti-evil, v3||||2|||5
+{statmod}Hit roll|1
+{statmod}Mana|5
+{/invdetails}

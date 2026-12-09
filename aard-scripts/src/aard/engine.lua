@@ -17,6 +17,7 @@
 --     say = function(text) end,    -- one line for the user
 --     appendDrift = function(text) end,
 --     otherPackages = function() return { invclean = true } end,
+--     appendUnverified = function(text) end,   -- unverified-events.log (Session C)
 --   }
 --   local d = e:feed(line)   -- { action = "keep"|"delete"|"strip", texts }
 --
@@ -31,6 +32,7 @@ local scan = require("aard.scan")
 local screen = require("aard.screen")
 local driftlog = require("aard.driftlog")
 local aardlog = require("aard.log")
+local unverified = require("aard.unverified")
 
 local M = {}
 
@@ -69,6 +71,10 @@ function M.new(o)
   e.refreshHandle = nil
   e.lastEventAt = nil
   e.feeders = {}         -- other line consumers (aard.eq): see addFeeder
+  e.eventListeners = {}  -- fn(ev) after each tag was applied (aard.ic)
+  e.scopeReadAt = {}     -- scope key -> clock time it was last read and applied
+  e.trailingPrompt = false
+  e.unverified = unverified.new{ write = o.appendUnverified, clock = e.clock }
   return e
 end
 
@@ -152,6 +158,38 @@ function E:applyEvent(ev)
   if self.job then self.job.events[#self.job.events + 1] = ev end
   local note = self.invmon:apply(ev)
   self.log:add("debug", tostring(ev.text) .. " -> " .. tostring(note))
+  for _, fn in ipairs(self.eventListeners) do pcall(fn, ev) end
+end
+
+-- fn(ev) after each {invmon}/{invitem} tag was applied to the model
+-- (Session C: aard.ic's confirmations). Returns a remove function.
+function E:onEvent(fn)
+  self.eventListeners[#self.eventListeners + 1] = fn
+  return function()
+    for i, f in ipairs(self.eventListeners) do
+      if f == fn then table.remove(self.eventListeners, i) return end
+    end
+  end
+end
+
+-- The key of a read scope in scopeReadAt: "carried", "worn", "keyring",
+-- "bag:<id>".
+function M.scopeKey(scope)
+  if type(scope) == "table" and scope.bag then return "bag:" .. util.idString(scope.bag) end
+  return tostring(scope)
+end
+
+function E:markRead(scope)
+  self.scopeReadAt[M.scopeKey(scope)] = self.clock()
+end
+
+-- Our own read has just ended and a mutating command is being sent right
+-- after it (the [wear] link, an invclean action): the bare prompt that
+-- closes the read is noise between the two, so it is hidden (Session C).
+-- Blank lines in between keep the flag; any other line clears it. The last
+-- prompt of a read that nothing follows stays on screen (the current prompt).
+function E:hideNextPrompt()
+  self.trailingPrompt = true
 end
 
 -- Feed one incoming line. Returns the screen decision.
@@ -159,11 +197,15 @@ function E:feed(line)
   line = string.gsub(tostring(line or ""), "\r$", "")
   local cfg = self.config
   local body, hasPrompt = prompt.strip(line, cfg.promptPattern)
+  -- The prompt right after our own read (blank lines in between keep it).
+  local trailing = self.trailingPrompt
+  self.trailingPrompt = trailing and not hasPrompt and util.trim(body) == ""
   for _, f in ipairs(self.feeders) do
     if f.observe then pcall(f.observe, line) end
   end
   local tags = {}
   local evs = invmon.parse(body)
+  pcall(self.unverified.line, self.unverified, line, evs)
   for _, ev in ipairs(evs) do
     if ev.kind ~= "malformed" then tags[#tags + 1] = ev.text end
     self:applyEvent(ev)
@@ -193,7 +235,7 @@ function E:feed(line)
   end
   local d = screen.decide(line, {
     consumed = consumed, hide = hide, tags = tags, ownReply = reply == "ours",
-    busy = self:isBusy(),
+    busy = self:isBusy() or (trailing and #evs == 0 and not consumed),
     debug = self.log.debug, promptPattern = cfg.promptPattern,
   })
   if hasPrompt and self.autoArmed then
@@ -209,11 +251,12 @@ end
 function E:autoEnable()
   if self.toggle.state == "on" or self.toggle:isPending() then return end
   local others = self.otherPackages() or {}
-  if others.invclean and not self.config.invmonWithInvclean then
-    self.invmonSkipped = "aard-invclean is installed"
-    self.say("invmon not turned on: aard-invclean is installed and its keep/sell/dispose stop on "
-      .. "{invmon}/{invitem} reply lines. 'aard invmon on' turns it on anyway (turn it off before "
-      .. "invclean acts), or set invmonWithInvclean = true.")
+  if others.invclean then
+    -- Session C: the OLD aard-invclean 0.5.0 stops on {invmon}/{invitem}
+    -- reply lines, so invmon stays off while it is installed. Nothing is
+    -- printed here (the glue's coexistence line says it is installed);
+    -- `aard status` shows why. invmonWithInvclean is obsolete and ignored.
+    self.invmonSkipped = "the old aard-invclean is installed"
     return
   end
   self:setInvmon("on", nil)
@@ -296,6 +339,7 @@ function E:scan(cb)
     if r.status == "ok" then
       self.model:replace{ inventory = r.inventory, worn = r.worn, keys = r.keys, containers = r.containers }
       self:replay(job.events)
+      self:markSeed(r)
       self.lastScan = { at = self.clock(), sent = #r.sent }
       self.log:add("debug", "scan done: " .. #r.sent .. " reads")
       cb(true, r)
@@ -322,6 +366,22 @@ function E:recordDrift(report, label)
     local n = tonumber(self.config.driftEvents) or 30
     pcall(self.appendDrift, driftlog.format(report, self.invmon:recent(n), self.clock(), label))
   end
+end
+
+-- Something that is not a diff but still drift (Session C: an invclean
+-- action whose invmon confirmation is missing or wrong). lines: plain text.
+function E:noteDrift(label, lines)
+  self.drifts = self.drifts + 1
+  self.lastDrift = { at = self.clock(), label = label, added = 0, removed = 0, changed = 0 }
+  if not self.appendDrift then return end
+  local n = tonumber(self.config.driftEvents) or 30
+  local out = { string.format("=== %s %s", os.date("%Y-%m-%d %H:%M:%S", math.floor(self.clock())), label) }
+  for _, l in ipairs(lines or {}) do out[#out + 1] = "  " .. l end
+  local evs = self.invmon:recent(n)
+  out[#out + 1] = string.format("  last %d events:", #evs)
+  for _, ev in ipairs(evs) do out[#out + 1] = "    " .. invmon.describe(ev) .. "  [" .. tostring(ev.text) .. "]" end
+  out[#out + 1] = ""
+  pcall(self.appendDrift, table.concat(out, "\n"))
 end
 
 -- One `invdata`, diffed with the carried items and applied. A model that was
@@ -360,6 +420,7 @@ function E:verify(cb)
       report.rescanned = true
       m:replace{ inventory = r.inventory, worn = r.worn, keys = r.keys, containers = r.containers }
       self:replay(job.events)
+      self:markSeed(r)
       finish(job, report)
     end)
     if not started then
@@ -373,6 +434,7 @@ function E:verify(cb)
     if r.status ~= "ok" then return failed(job, r) end
     local report = m:applyScope(r.reads[1].rows, "carried", "invdata")
     self:replay(job.events)
+    self:markRead("carried")
     finish(job, report)
   end)
   if not started then
@@ -402,6 +464,7 @@ function E:readScopes(scopes, cb)
     for _, rd in ipairs(r.reads) do
       local src = (rd.scope == "worn" and "eqdata") or (rd.scope == "keyring" and "keyring") or "invdata"
       local rep = self.model:applyScope(rd.rows, rd.scope, src)
+      self:markRead(rd.scope)
       for _, k in ipairs({ "added", "removed", "changed" }) do
         for _, e in ipairs(rep[k]) do total[k][#total[k] + 1] = e end
       end
@@ -417,6 +480,62 @@ function E:readScopes(scopes, cb)
   if not started then
     if self.job == job then self.job = nil end
     cb(false, err or "busy")
+  end
+end
+
+function E:markSeed(r)
+  for _, sc in ipairs({ "carried", "worn", "keyring" }) do self:markRead(sc) end
+  for bagId in pairs(r.containers or {}) do self:markRead({ bag = bagId }) end
+end
+
+-- Session C: invclean's verify before a mutating action. Re-read `scopes`
+-- (normally ONE: "carried" = invdata, or { bag = id } = invdata <bag>),
+-- apply them to the model, and report what differed. Entries for ids an
+-- event touched during the read, dirty items, and opts.expected[id] (ids
+-- our own actions changed) are `expected`. Unexpected entries go to
+-- drift.log when opts.drift (label opts.label).
+-- cb(report) exactly once: report = { status = "ok"|"failed"|"stopped"|"busy",
+--   ok, added, removed, changed, sent, error }
+function E:verifyScopes(scopes, opts, cb)
+  cb = once(cb)
+  opts = opts or {}
+  if self.job then return cb({ status = "busy", ok = false, error = "busy (" .. self.job.kind .. ")",
+    added = {}, removed = {}, changed = {}, sent = {} }) end
+  local steps = {}
+  for i, sc in ipairs(scopes) do steps[i] = { scope = sc } end
+  local job = self:startJob("verify")
+  local started, err = self.scanner:read(steps, function(r)
+    if r.status ~= "ok" then
+      local why = r.status .. (#(r.errors or {}) > 0 and (": " .. table.concat(r.errors, "; ")) or "")
+      self:endJob(job, false, why)
+      return cb({ status = r.status == "stopped" and "stopped" or "failed", ok = false, error = why,
+        added = {}, removed = {}, changed = {}, sent = r.sent or {} })
+    end
+    local total = { added = {}, removed = {}, changed = {}, sent = r.sent }
+    for _, rd in ipairs(r.reads) do
+      local src = (rd.scope == "worn" and "eqdata") or (rd.scope == "keyring" and "keyring") or "invdata"
+      local rep = self.model:applyScope(rd.rows, rd.scope, src)
+      self:markRead(rd.scope)
+      for _, k in ipairs({ "added", "removed", "changed" }) do
+        for _, e in ipairs(rep[k]) do total[k][#total[k] + 1] = e end
+      end
+    end
+    self:replay(job.events)
+    explain(total, job.events)
+    for _, list in ipairs({ total.added, total.removed, total.changed }) do
+      for _, e in ipairs(list) do
+        if opts.expected and opts.expected[e.id] then e.expected = true end
+      end
+    end
+    total.ok = modelmod.unexpected(total) == 0
+    total.status = "ok"
+    if opts.drift then self:recordDrift(total, opts.label or "verify") end
+    self:endJob(job, true)
+    cb(total)
+  end)
+  if not started then
+    if self.job == job then self.job = nil end
+    cb({ status = "busy", ok = false, error = err or "busy", added = {}, removed = {}, changed = {}, sent = {} })
   end
 end
 
@@ -545,6 +664,7 @@ function E:disconnected()
 end
 
 function E:shutdown()
+  pcall(function() self.unverified:flush() end)
   pcall(function() self:stop() end)
   pcall(function() self.invmon:shutdown() end)
   self:cancelRefresh()

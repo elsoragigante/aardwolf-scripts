@@ -16,8 +16,10 @@ M.SPECS = {
   promptPattern = { default = "^%[%d+/%d+hp .-%] >", type = "string" },
   -- Turn invmon on automatically once the first prompt is seen.
   autoInvmon = { default = true, type = "boolean" },
-  -- Turn it on automatically even while aard-invclean is installed (its
-  -- keep/sell/dispose stop on the extra tag lines; see docs/formats.md).
+  -- OBSOLETE since 0.3.0 (still read without a warning, ignored): it let
+  -- invmon be turned on while aard-invclean 0.5.0 was installed. The built-in
+  -- invclean reads replies with tag lines in them; while the OLD aard-invclean
+  -- is installed invmon is never turned on automatically (docs/formats.md).
   invmonWithInvclean = { default = false, type = "boolean" },
   -- Seconds to wait for the invmon toggle's reply.
   invmonTimeout = { default = 5, type = "number", min = 1, max = 60 },
@@ -76,6 +78,36 @@ M.SPECS = {
   links = { default = false, type = "boolean" },
   -- The level-up reminder.
   levelHint = { default = true, type = "boolean" },
+
+  -- invclean (Session C): aard-invclean 0.5.0's settings, same names and
+  -- meaning (imported once from <profile>/aard-invclean-data/config.lua).
+  -- timeout, sendDelay and promptPattern above are shared with it.
+  -- Keys with less time left than this many days are highlighted in the report.
+  keyWarnDays = { default = 3, type = "number", min = 0, max = 3650 },
+  -- Deep scan: milliseconds between two invdetails commands.
+  deepDelayMs = { default = 150, type = "number", min = 0, max = 10000 },
+  -- Deep scan: at most this many invdetails per run (rerun to continue).
+  deepMax = { default = 80, type = "number", min = 1, max = 10000 },
+  -- Milliseconds between two actions of a batch (the sacrifice after its
+  -- drop is never delayed). The verify read before an action comes on top.
+  actionDelayMs = { default = 300, type = "number", min = 0, max = 60000 },
+  -- `invclean clean` also offers GEAR / REVIEW items.
+  cleanGear = { default = true, type = "boolean" },
+  cleanReview = { default = true, type = "boolean" },
+  -- Seconds to wait for the gear analysis (the built-in eqcheck) before
+  -- planning without it.
+  inveqTimeoutSec = { default = 30, type = "number", min = 1, max = 3600 },
+  -- `invclean clean` never offers GEAR-CANDIDATE items (listed as excluded).
+  cleanSkipCandidates = { default = true, type = "boolean" },
+  -- > 0: `invclean clean` leaves out GEAR at most this many levels above
+  -- your level (GMCP). 0: off.
+  gearLevelMargin = { default = 0, type = "number", min = 0, max = 1000 },
+  -- New in aard-scripts: verify (one invdata / invdata <bag>) before every
+  -- Nth action. 1 = before every action (the default, the safest). N > 1:
+  -- before the first action, then before every Nth, and at once after any
+  -- anomaly or unexpected event; the actions in between are checked against
+  -- the model only (no command). Faster, less safe.
+  verifyEvery = { default = 1, type = "number", min = 1, max = 1000 },
 }
 
 -- The keys aard-inveq's config.lua could set (imported once, see
@@ -83,6 +115,11 @@ M.SPECS = {
 M.INVEQ_KEYS = { "timeout", "sendDelay", "ignore", "promptPattern", "recordIdle", "recordMax",
   "minDiff", "maxPerSlot", "maxEmpty", "ignoreSlots", "deepTypes", "characterLevel", "links",
   "levelHint", "ignoreEmptySlots", "secondNeedsNoShield" }
+
+-- The keys aard-invclean 0.5.0's config.lua could set (imported once, see
+-- M.importInvclean).
+M.INVCLEAN_KEYS = { "timeout", "sendDelay", "promptPattern", "keyWarnDays", "deepDelayMs", "deepMax",
+  "actionDelayMs", "cleanGear", "cleanReview", "inveqTimeoutSec", "cleanSkipCandidates", "gearLevelMargin" }
 
 M.packageName = "aard-scripts"
 
@@ -133,6 +170,9 @@ local function checkValue(k, v, spec)
     end
   end
   if spec.type == "number" then
+    if k == "verifyEvery" and v ~= math.floor(v) then
+      return "setting 'verifyEvery' must be a whole number; using the default 1"
+    end
     if v ~= v or (spec.min and v < spec.min) or (spec.max and v > spec.max) then
       return string.format("setting '%s' = %s is out of range %s..%s; using the default %s",
         k, tostring(v), tostring(spec.min), tostring(spec.max), show(spec.default))
@@ -225,50 +265,65 @@ local function writeText(path, text)
   return true
 end
 
--- One-time import of aard-inveq's settings. Keys of M.INVEQ_KEYS that the
+-- One-time import of an old package's settings. Keys of `keys` that the
 -- new config does not set and the old file defines are adopted (validated
 -- like any setting) and written to `storePath`; from then on the store is
 -- read instead (the old file is never read again, and never written).
--- Returns imported (table), messages (lines), warnings.
-function M.importInveq(newOverrides, oldPath, storePath, write)
+-- Returns imported (table), names (adopted now; empty when the store
+-- existed), warnings, firstTime (bool: the store did not exist yet), and
+-- the store's text. deferStore: do not write the store (the caller does,
+-- aard.ic_import, once its data files are imported too).
+function M.importFrom(newOverrides, oldPath, storePath, keys, label, write, deferStore)
   write = write or writeText
-  local messages, warnings = {}, {}
+  local warnings = {}
   local stored, serr = M.readOverrideFile(storePath)
   if stored then
     local imported = {}
-    for _, k in ipairs(M.INVEQ_KEYS) do
+    for _, k in ipairs(keys) do
       if stored[k] ~= nil then imported[k] = stored[k] end
     end
-    return imported, messages, warnings
+    return imported, {}, warnings, false
   end
   if serr then
-    warnings[#warnings + 1] = "the aard-inveq import file did not load (" .. tostring(serr) .. "); ignored"
-    return {}, messages, warnings
+    warnings[#warnings + 1] = "the " .. label .. " import file did not load (" .. tostring(serr) .. "); ignored"
+    return {}, {}, warnings, false
   end
   local old, oerr = M.readOverrideFile(oldPath)
   if not old then
     if oerr then
-      warnings[#warnings + 1] = "aard-inveq's config.lua did not load (" .. tostring(oerr) .. "); nothing imported"
+      warnings[#warnings + 1] = label .. "'s config.lua did not load (" .. tostring(oerr) .. "); nothing imported"
     end
-    return {}, messages, warnings
+    return {}, {}, warnings, true, M.storeText({}, oldPath)
   end
   local imported, names = {}, {}
-  for _, k in ipairs(M.INVEQ_KEYS) do
+  for _, k in ipairs(keys) do
     local v = old[k]
     if v ~= nil and (type(newOverrides) ~= "table" or newOverrides[k] == nil) then
       local bad = checkValue(k, v, M.SPECS[k])
       if bad then
-        warnings[#warnings + 1] = "aard-inveq " .. bad
+        warnings[#warnings + 1] = label .. " " .. bad
       else
         imported[k] = v
         names[#names + 1] = k
       end
     end
   end
-  local ok, werr = write(storePath, M.storeText(imported, oldPath))
-  if not ok then
-    warnings[#warnings + 1] = "could not save the imported aard-inveq settings (" .. tostring(werr) .. ")"
+  local text = M.storeText(imported, oldPath)
+  if not deferStore then
+    local ok, werr = write(storePath, text)
+    if not ok then
+      warnings[#warnings + 1] = "could not save the imported " .. label .. " settings (" .. tostring(werr) .. ")"
+    end
   end
+  return imported, names, warnings, true, text
+end
+
+-- One-time import of aard-inveq's settings (M.importFrom).
+-- Returns imported (table), messages (lines), warnings.
+function M.importInveq(newOverrides, oldPath, storePath, write)
+  local imported, names, warnings = M.importFrom(newOverrides, oldPath, storePath, M.INVEQ_KEYS,
+    "aard-inveq", write)
+  local messages = {}
   if #names > 0 then
     messages[#messages + 1] = "imported from aard-inveq-data/config.lua: " .. table.concat(names, ", ")
       .. " (kept in aard-scripts-data/inveq-import.lua; the old file is unchanged)"
@@ -277,28 +332,40 @@ function M.importInveq(newOverrides, oldPath, storePath, write)
 end
 
 -- Defaults + the file at `path`. Returns cfg, warnings, loaded(bool),
--- messages. opts.inveqConfig / opts.importStore: the one-time import of
--- aard-inveq's settings (M.importInveq), applied under the new file.
+-- messages, invclean. opts.inveqConfig / opts.importStore: the one-time
+-- import of aard-inveq's settings (M.importInveq); opts.invcleanConfig /
+-- opts.invcleanStore: aard-invclean's (M.importFrom with INVCLEAN_KEYS; the
+-- glue prints one line for it together with the data files, aard.ic_import).
+-- Both are applied under the new file. invclean = { names, firstTime,
+-- storeText, warnings } (the caller writes storeText when firstTime).
 function M.load(path, opts)
   opts = opts or {}
   local cfg = M.defaults()
   local overrides, err = M.readOverrideFile(path)
   local warnings, messages = {}, {}
+  local invclean = { names = {}, firstTime = false }
   if opts.inveqConfig and opts.importStore then
     local imported, msgs, warns = M.importInveq(overrides, opts.inveqConfig, opts.importStore, opts.write)
     for _, w in ipairs(warns) do warnings[#warnings + 1] = w end
     for _, m in ipairs(msgs) do messages[#messages + 1] = m end
     for _, w in ipairs(M.apply(cfg, imported)) do warnings[#warnings + 1] = w end
   end
+  if opts.invcleanConfig and opts.invcleanStore then
+    local imported, names, warns, first, text = M.importFrom(overrides, opts.invcleanConfig,
+      opts.invcleanStore, M.INVCLEAN_KEYS, "aard-invclean", opts.write, true)
+    for _, w in ipairs(warns) do warnings[#warnings + 1] = w end
+    for _, w in ipairs(M.apply(cfg, imported)) do warnings[#warnings + 1] = w end
+    invclean = { names = names, firstTime = first, storeText = text, warnings = warns }
+  end
   if overrides then
     for _, w in ipairs(M.apply(cfg, overrides)) do warnings[#warnings + 1] = w end
-    return cfg, warnings, true, messages
+    return cfg, warnings, true, messages, invclean
   end
   if err then
     warnings[#warnings + 1] = "config.lua not loaded (" .. tostring(err) .. "); using the defaults"
-    return cfg, warnings, false, messages
+    return cfg, warnings, false, messages, invclean
   end
-  return cfg, warnings, false, messages
+  return cfg, warnings, false, messages, invclean
 end
 
 return M

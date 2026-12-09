@@ -593,6 +593,8 @@ function Q:wearClick(n, done)
     if rep.status ~= "ok" then return refuse("could not re-read the inventory (" .. tostring(rep.error) .. ")") end
     local why = self:wearRefusal(l)
     if why then return refuse(why) end
+    -- The prompt closing the re-read is noise before the wear reply (0.3.0).
+    self.engine:hideNextPrompt()
     if self.send(l.cmd, "wear") == false then return refuse("the command was refused") end
     done(l.cmd)
   end)

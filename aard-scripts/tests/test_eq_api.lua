@@ -1,5 +1,9 @@
 -- inveq.api: the public read-only API (docs/api.md). Pure tests with an
 -- injected scan, then the built package script through tests/fakemudlet.lua.
+-- Session C setup change: the `inveq` global (the shim) is published only
+-- while the OLD aard-invclean is installed; the glue tests below call the
+-- same API object in process (fm.env.aard.eq.api.public, what aard.ic
+-- uses). The expectations are unchanged.
 local T = require("testlib")
 local api = require("aard.eq_api")
 local analyze = require("aard.eq_analyze")
@@ -250,7 +254,7 @@ local function fresh(name, opts) return EG.fresh("api-" .. name, opts) end
 
 T.test("glue: inveq.api is published with version 1", function(c)
   local fm = fresh("published")
-  local a = fm.env.inveq.api
+  local a = fm.env.aard.eq.api.public
   c.eq(a.version, 1)
   c.eq(type(a.getCandidates), "function")
   c.eq(type(a.isBusy), "function")
@@ -269,8 +273,8 @@ T.test("glue: getCandidates = eqcheck's lists, same commands, no report printed"
   local fm2 = fresh("same2")
   local echoedBefore = #fm2.echoed
   local calls = {}
-  fm2.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
-  c.eq(fm2.env.inveq.api.isBusy(), true, "busy while scanning")
+  fm2.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  c.eq(fm2.env.aard.eq.api.public.isBusy(), true, "busy while scanning")
   fm2:run()
   c.eq(#calls, 1)
   local r = calls[1]
@@ -286,7 +290,7 @@ T.test("glue: getCandidates = eqcheck's lists, same commands, no report printed"
     c.truthy(readOnly, "read-only command: " .. cmd)
   end
   c.eq(#fm2.echoed, echoedBefore, "nothing printed: no report, no 'scanning' line")
-  c.eq(fm2.env.inveq.api.isBusy(), false)
+  c.eq(fm2.env.aard.eq.api.public.isBusy(), false)
   c.eq(fm2.lostEcho, nil)
 end)
 
@@ -294,7 +298,7 @@ T.test("glue: busy while eqcheck runs; eqcheck still prints its report", functio
   local fm = fresh("busy")
   fm:input("eqcheck")
   local calls = {}
-  fm.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   c.eq(#calls, 1)
   c.eq(calls[1].error, "busy")
   fm:run()
@@ -305,7 +309,7 @@ end)
 T.test("glue: eqcheck refuses while the api scans; recording counts as busy", function(c)
   local fm = fresh("refuse")
   local calls = {}
-  fm.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   fm:input("eqcheck")
   c.truthy(EG.has(fm, "a scan is already running"))
   fm:run()
@@ -313,7 +317,7 @@ T.test("glue: eqcheck refuses while the api scans; recording counts as busy", fu
   c.eq(calls[1].ok, true)
   local fm2 = fresh("refuse2")
   fm2:input("inveq record wearable") -- Session B: a read-only command (was score)
-  fm2.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm2.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   c.eq(calls[2].error, "busy")
   fm2:run()
 end)
@@ -321,14 +325,14 @@ end)
 T.test("glue: a missing reply ends in timeout, called back once; uninstall mid-scan calls back", function(c)
   local fm = fresh("timeout", { responses = { eqdata = false } })
   local calls = {}
-  fm.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   fm:run()
   c.eq(#calls, 1)
   c.eq(calls[1].ok, false)
   c.eq(calls[1].error, "timeout")
   c.eq(fm:scriptTimers(), 0)
   local fm2 = fresh("uninst")
-  fm2.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm2.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   fm2:run(fm2.now + 0.5)
   fm2:uninstall("aard-scripts")
   c.eq(#calls, 2)
@@ -344,7 +348,7 @@ T.test("glue: maxAge reuses the last eqcheck without sending anything", function
   fm:run()
   local n = #fm.sent
   local calls = {}
-  fm.env.inveq.api.getCandidates({ maxAge = 30 }, function(r) calls[#calls + 1] = r end)
+  fm.env.aard.eq.api.public.getCandidates({ maxAge = 30 }, function(r) calls[#calls + 1] = r end)
   c.eq(#calls, 1)
   c.eq(#fm.sent, n, "nothing sent")
   c.eq(idList(calls[1].emptySlot), {})
@@ -384,7 +388,7 @@ T.test("isolation: inveq's own scan is not disturbed by a tag before it asks", f
   local fm = fresh("iso2")
   for i = 1, 3 do fm:line(OTHER[i]) end
   local calls = {}
-  fm.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   fm:run()
   c.eq(calls[1].ok, true)
   c.eq(fm.screen[2].deleted, false)

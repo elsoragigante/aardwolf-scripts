@@ -1,0 +1,17 @@
+look
+(*) Xena's Weapon Parlor (G)
+  Xena, Andolor's most famous weaponsmith, stands next to a large forge.
+She is speaking with a troll who is testing the feel of a blade in his hand.
+Many daggers, swords, flails, and maces sit in racks all neatly organized
+for customer access.  A trellis covers this platform, supported by beams
+based at each of the four corners.  Various staves and polearms are
+suspended from the trellis by large hooks.  A ramp to the north will take
+you to a higher platform, while the eastern ramp takes you to a lower one.
+
+[ Exits: north east south ]
+(Flying) (White Aura) Xena, the master weaponsmith, stands before you, trying to sell you a blade.
+
+[833/833hp 614/614mn 957/957mv 38qt 141tnl] >
+inv filter unkept
+( 6) ** Items on Keyring **
+No items found with those filter options.

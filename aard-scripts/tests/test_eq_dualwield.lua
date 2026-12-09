@@ -2,6 +2,10 @@
 -- shield is worn or an item is held (help dual wield, help shields);
 -- ignoreEmptySlots; secondNeedsNoShield. The recorded character
 -- (fixtures/eqdata.txt) wears a shield (wear location 23) and holds a potion (26).
+-- Session C setup change: the `inveq` global (the shim) is published only
+-- while the OLD aard-invclean is installed; the glue tests below call the
+-- same API object in process (fm.env.aard.eq.api.public, what aard.ic
+-- uses). The expectations are unchanged.
 local T = require("testlib")
 local analyze = require("aard.eq_analyze")
 local report = require("aard.eq_report")
@@ -209,7 +213,7 @@ T.test("glue: eqcheck prints the skip line; the api reports it, once", function(
   fm:run()
   c.truthy(string.find(table.concat(fm.echoed), "  second: skipped (a shield is worn; dual wield would remove it)\n", 1, true))
   local calls = {}
-  fm.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   fm:run()
   c.eq(#calls, 1)
   c.eq(calls[1].emptySlot, {})
@@ -220,7 +224,7 @@ T.test("glue: settings file with ignoreEmptySlots / secondNeedsNoShield", functi
   local noHold = scanfixture.eqdataText{ drop = { "hold" } }
   local fm = freshEq("guard", noHold, 'return { secondNeedsNoShield = true }\n')
   local calls = {}
-  fm.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   fm:run()
   c.eq(ids(calls[1].emptySlot), SWORDS, "guardian: candidates again")
   c.eq(calls[1].skipped, {})
@@ -229,7 +233,7 @@ T.test("glue: settings file with ignoreEmptySlots / secondNeedsNoShield", functi
   fm2:run()
   local out = table.concat(fm2.echoed)
   c.eq(string.find(out, "second", 1, true), nil, "nothing printed about second")
-  fm2.env.inveq.api.getCandidates({}, function(r) calls[#calls + 1] = r end)
+  fm2.env.aard.eq.api.public.getCandidates({}, function(r) calls[#calls + 1] = r end)
   fm2:run()
   c.eq(calls[2].skipped, { { slot = "second", reason = "ignored" } })
   local fm3 = freshEq("bad", noHold, 'return { ignoreEmptySlots = { 2 } }\n')

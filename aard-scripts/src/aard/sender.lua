@@ -18,6 +18,15 @@
 -- the character level is unchanged. The glue's gate passes it only when
 -- the caller says purpose "wear" (mudlet/main.lua, gateSend).
 --
+-- THE INVCLEAN ACTIONS (M.ACTIONS, Session C, exactly what aard-invclean
+-- 0.5.0 sent): `sell <digits id>`, `keep <digits id>`, `drop <digits id>`,
+-- `sacrifice <digits id>`. Built only by M.actionCommand (called from
+-- aard.ic_actions.build); the glue's gate passes them only with purpose
+-- "invclean", which only aard.ic_execute's sendAction gives, and only after
+-- aard.ic has re-read the item (`invdata` / `invdata <bag>`, verifyEvery) and
+-- re-checked it against the fresh model. Never `destroy`, never keywords,
+-- never `all`, never unkeep / get / put / give / confirm.
+--
 -- tests/test_safety.lua fails if anything else is ever sent and checks the
 -- source for stray send( calls and command-building literals.
 local M = {}
@@ -26,6 +35,9 @@ M.ALLOWED = { "^invdata$", "^invdata %d+$", "^eqdata$", "^keyring data$", "^invm
   "^wearable$", "^compare %l[%l%d]* wearable$", "^invdetails %d+$" }
 
 M.WEAR = { "^wear %d+$", "^wear %d+ %l[%l%d]*$" }
+
+M.ACTIONS = { "^sell %d+$", "^keep %d+$", "^drop %d+$", "^sacrifice %d+$" }
+M.ACTION_KINDS = { sell = true, keep = true, drop = true, sacrifice = true }
 
 local function matchesAny(cmd, list)
   if type(cmd) ~= "string" then return false end
@@ -43,6 +55,12 @@ end
 -- The [wear] link's command (see above). Never true for anything else.
 function M.isWear(cmd)
   return matchesAny(cmd, M.WEAR)
+end
+
+-- One of invclean's four by-id actions (see above). At most 15 digits.
+function M.isAction(cmd)
+  if not matchesAny(cmd, M.ACTIONS) then return false end
+  return #string.match(cmd, "(%d+)$") <= 15
 end
 
 -- A whole positive object id as text, or nil.
@@ -97,6 +115,22 @@ function M.wearCommand(id, slot)
     cmd = cmd .. " " .. s
   end
   if not M.isWear(cmd) then return nil end
+  return cmd
+end
+
+-- "sell <id>" / "keep <id>" / "drop <id>" / "sacrifice <id>", else nil.
+-- id: a whole positive number, or a string of digits (at most 15).
+function M.actionCommand(kind, id)
+  if type(kind) ~= "string" or not M.ACTION_KINDS[kind] then return nil end
+  local t
+  if type(id) == "string" then
+    if #id <= 15 and string.find(id, "^%d+$") then t = id end
+  else
+    t = idText(id)
+  end
+  if not t then return nil end
+  local cmd = kind .. " " .. t
+  if not M.isAction(cmd) then return nil end
   return cmd
 end
 

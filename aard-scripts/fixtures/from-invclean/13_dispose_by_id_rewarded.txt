@@ -1,0 +1,82 @@
+invclean plan
+[invclean] planning (dry run): reading inventory, keyring, containers and invdetails
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+invclean plan (dry run)
+SELL (0)
+DISPOSE (drop + sacrifice) (1) [dispose these 1]
+  a bright orange suit  (disposeNames 'bright orange suit') [keep]
+OWNED (needs destroy, by hand only) (0)
+GEAR (compare with eqcheck first) (0)
+REVIEW (0)
+UNKNOWN (0)
+CONSUMABLE (0)
+PROTECTED (2): a parts bag, a rusted key
+KEPT (12): Daily Blessing Campaign Reset Token, Daily Blessing Reset Token, (!(Griffon's Blood)!), ...
+In bags (not planned): 6 items
+  Treasure (1)
+    an Aardwolf Newbie Guide - Unedited (type read newguide)
+  Trash (3)
+    an entry pass
+    a fishing permit lvl 10
+    a Pet Store Employee ID Card [G]
+  Portal (2)
+    x|| A MAGIC SCHOOL BUS ||x [NGH]
+    Aylorian Academy portal [H]
+Keys on the keyring (not planned): 6
+Totals: SELL 0, DISPOSE 1, OWNED 0, GEAR 0, REVIEW 0, UNKNOWN 0, CONSUMABLE 0, PROTECTED 2, KEPT 12
+Dry run: nothing was sent except read-only commands.
+Links act only when clicked; [sell these]/[dispose these] ask for confirmation first.
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+invclean dispose
+[invclean] reading the inventory for the dispose batch (read-only)
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+invclean dispose: 1 item would be sent, one command per object id:
+  a bright orange suit  lvl 7  id 4001805058
+Count: 1. This will dispose of (drop, then sacrifice) exactly these items.
+Items are checked again against a fresh invdata before anything is sent.
+[confirm]  [cancel]   or type: invclean confirm / invclean cancel (expires in 60 s)
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[invclean] checking the 1 items against a fresh invdata
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+[invclean] sending 1 dispose action, 300 ms apart (invclean stop aborts)
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] > You drop a bright orange suit.
+
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] > The Foundation gives you 3 gold coins for a bright orange suit.
+
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+NOT CONFIRMED:
+  a bright orange suit (id 4001805058): unrecognized reply after 'sacrifice 4001805058' -- DROPPED, it may still be on the floor (check `look`)
+Stopped: unrecognized reply after 'sacrifice 4001805058'. Raw reply:
+  | The Foundation gives you 3 gold coins for a bright orange suit.
+[invclean] checking the result with a fresh invdata
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+a bright orange suit (id 4001805058) is not in the inventory: it may be on the floor (check `look`)
+[914/914hp 664/664mn 1011/1011mv 0qt 952tnl] >
+
+
+INFO: Mael has been reborn as an Eldar Thief.
+
+look
+(*) Xena's Weapon Parlor (G)
+  Xena, Andolor's most famous weaponsmith, stands next to a large forge.
+She is speaking with a troll who is testing the feel of a blade in his hand.
+Many daggers, swords, flails, and maces sit in racks all neatly organized
+for customer access.  A trellis covers this platform, supported by beams
+based at each of the four corners.  Various staves and polearms are
+suspended from the trellis by large hooks.  A ramp to the north will take
+you to a higher platform, while the eastern ramp takes you to a lower one.
+
+[ Exits: north east south ]
+(Flying) (White Aura) Xena, the master weaponsmith, stands before you, trying to sell you a blade.

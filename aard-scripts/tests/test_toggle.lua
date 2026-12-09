@@ -98,7 +98,10 @@ T.test("autoInvmon: the handshake starts at the first prompt, not before", funct
   c.eq(#w.sent, 1, "only once")
 end)
 
-T.test("autoInvmon is not applied while aard-invclean is installed (one line); invmon on still works", function(c)
+T.test("autoInvmon is not applied while aard-invclean is installed (silent); invmon on still works", function(c)
+  -- Session C: changed expectation. The engine prints nothing (the glue's
+  -- coexistence line says the old package is installed), and the obsolete
+  -- invmonWithInvclean no longer overrides it.
   local g = game("off")
   local responses = seed.responses()
   responses["invmon"] = g.respond
@@ -106,19 +109,18 @@ T.test("autoInvmon is not applied while aard-invclean is installed (one line); i
   w:line(world.PROMPT)
   w:run()
   c.eq(w.sent, {})
-  c.eq(#w.said, 1)
-  c.truthy(string.find(w.said[1], "aard-invclean is installed", 1, true))
-  c.eq(w.engine:status().invmonSkipped, "aard-invclean is installed")
+  c.eq(#w.said, 0)
+  c.eq(w.engine:status().invmonSkipped, "the old aard-invclean is installed")
   w.engine:setInvmon("on", function() end)
   w:run()
   c.eq(g.state, "on")
-  -- The setting overrides it.
+  -- The obsolete setting is read without error and ignored.
   responses["invmon"] = game("off").respond
   local w2 = world.new{ responses = responses, config = { autoInvmon = true, invmonWithInvclean = true },
     others = { invclean = true } }
   w2:line(world.PROMPT)
   w2:run()
-  c.eq(w2.sent, { "invmon" })
+  c.eq(w2.sent, {})
 end)
 
 T.test("a toggle the user types is noticed and stays on screen; turning it back on marks the model uncertain", function(c)

@@ -25,6 +25,11 @@ local function oldInveq()
     teardown = function() end, calls = function() return calls end }
 end
 
+-- Session C setup change: the shim is published only while the OLD
+-- aard-invclean is installed (its client), so the contract tests run with
+-- its global present (invmon then stays off: the old executor stops on tags).
+local OLD_IC = { globals = { invclean = { version = "0.5.0" } } }
+
 ---------------------------------------------------------------------------
 -- Coexistence
 
@@ -34,7 +39,7 @@ T.test("old aard-inveq installed first: the eq module does not load, one line, n
   c.eq(occurrences(EG.echoed(fm), COEXIST), 1, "one line")
   c.eq(fm.env.inveq, old, "the old global is untouched")
   c.eq(fm.env.aard.eq, nil, "no eq module")
-  c.eq(fm.count(fm.aliases), 1, "only the aard alias: the old eqcheck/inveq aliases answer")
+  c.eq(fm.count(fm.aliases), 2, "only aard and invclean (Session C): the old eqcheck/inveq aliases answer")
   c.eq(fm:input("eqcheck"), false, "no eqcheck alias of ours")
   fm:input("aard record wearable")
   fm:input("aard level")
@@ -50,7 +55,9 @@ T.test("old aard-inveq installed first: the eq module does not load, one line, n
 end)
 
 T.test("old aard-inveq loaded after us (profile load order): switched off at the next use", function(c)
-  local fm = EG.fresh("coexist2")
+  -- Session C setup change: the shim exists only while the old aard-invclean
+  -- is installed, so it is here (its global set before the load).
+  local fm = EG.fresh("coexist2", { globals = { invclean = { version = "0.5.0" } } })
   c.eq(fm.env.inveq._package, "aard-scripts", "our shim first")
   -- aard-inveq's script runs: inveq.teardown is not ours (the shim has
   -- none), then it replaces the global.
@@ -63,17 +70,21 @@ T.test("old aard-inveq loaded after us (profile load order): switched off at the
   c.eq(fm.sent, {}, "nothing sent")
   c.eq(occurrences(EG.echoed(fm), COEXIST), 1, "one line")
   c.eq(fm.env.inveq, old)
-  c.eq(fm.count(fm.aliases), 1, "our eqcheck/inveq aliases removed")
+  c.eq(fm.count(fm.aliases), 1, "our eqcheck/inveq aliases removed (invclean: the old one's)")
   c.eq(fm.env.aard.eq, nil)
 end)
 
-T.test("old aard-inveq absent: the module loads and defines the inveq shim", function(c)
+T.test("old aard-inveq absent: the module loads; the inveq shim only with the old aard-invclean", function(c)
+  -- Session C: changed expectation (the shim is for the OLD aard-invclean only).
   local fm = EG.fresh("coexist3")
   c.eq(occurrences(EG.echoed(fm), COEXIST), 0)
-  c.eq(fm.env.inveq._package, "aard-scripts")
-  c.eq(fm.env.inveq.api.version, 1)
+  c.eq(rawget(fm.env, "inveq"), nil, "no shim")
   c.truthy(fm.env.aard.eq ~= nil, "eq module")
-  c.eq(fm.count(fm.aliases), 3)
+  c.eq(fm.count(fm.aliases), 4, "aard, eqcheck, inveq, invclean")
+  local fm2 = EG.fresh("coexist3b", { globals = { invclean = { version = "0.5.0" } } })
+  c.eq(fm2.env.inveq._package, "aard-scripts")
+  c.eq(fm2.env.inveq.api.version, 1)
+  c.eq(fm2.count(fm2.aliases), 3, "aard, eqcheck, inveq: the old invclean's alias answers")
 end)
 
 ---------------------------------------------------------------------------
@@ -183,7 +194,7 @@ local function inveqBusy(api)
 end
 
 T.test("shim contract: aard-invclean's client gets the upgrade, exactly once, never synchronously", function(c)
-  local fm = EG.fresh("contract1")
+  local fm = EG.fresh("contract1", OLD_IC)
   local infos = {}
   invcleanCandidates(fm.env.inveq.api, function(info) infos[#infos + 1] = info end)
   c.eq(#infos, 0, "not before the run")
@@ -206,7 +217,7 @@ T.test("shim contract: aard-invclean's client gets the upgrade, exactly once, ne
 end)
 
 T.test("shim contract: offhand free: the three swords as empty-slot candidates; ids are Lua numbers", function(c)
-  local fm = EG.fresh("contract2", { offhandFree = true })
+  local fm = EG.fresh("contract2", { offhandFree = true, globals = OLD_IC.globals })
   local results = {}
   fm.env.inveq.api.getCandidates({}, function(r) results[#results + 1] = r end)
   fm:run()
@@ -227,7 +238,7 @@ T.test("shim contract: offhand free: the three swords as empty-slot candidates; 
 end)
 
 T.test("shim contract: busy, timeout, maxAge", function(c)
-  local fm = EG.fresh("contract3")
+  local fm = EG.fresh("contract3", OLD_IC)
   fm:input("eqcheck")
   local infos = {}
   invcleanCandidates(fm.env.inveq.api, function(i) infos[#infos + 1] = i end)
@@ -249,7 +260,7 @@ T.test("shim contract: busy, timeout, maxAge", function(c)
   c.truthy(r and r.ok, "answered after the run")
   c.truthy(#fm.sent > 0, "the run read")
   -- A game that does not answer: timeout, once.
-  local fm2 = EG.fresh("contract4", { responses = { wearable = false } })
+  local fm2 = EG.fresh("contract4", { responses = { wearable = false }, globals = OLD_IC.globals })
   local got = {}
   fm2.env.inveq.api.getCandidates({}, function(x) got[#got + 1] = x end)
   fm2:run()

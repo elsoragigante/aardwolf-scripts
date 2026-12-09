@@ -54,13 +54,15 @@ function T.test(name, fn)
   end
 end
 
--- aard-inveq's ported tests name their fixtures without the from-inveq/
--- folder: a name not found at the top is looked up there.
+-- aard-inveq's and aard-invclean's ported tests name their fixtures
+-- without the from-inveq/ or from-invclean/ folder: a name not found at the
+-- top is looked up there (the two sets share no file name).
 function T.fixture(name)
   local path = T.root .. "/fixtures/" .. name
   local f = io.open(path, "rb")
-  if not f then
-    path = T.root .. "/fixtures/from-inveq/" .. name
+  for _, dir in ipairs({ "from-inveq", "from-invclean" }) do
+    if f then break end
+    path = T.root .. "/fixtures/" .. dir .. "/" .. name
     f = io.open(path, "rb")
   end
   assert(f, "missing fixture " .. path)

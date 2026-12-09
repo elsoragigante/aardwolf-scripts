@@ -6,7 +6,7 @@ local invmon = require("aard.invmon")
 local M = {}
 
 M.HELP = {
-  "aard-scripts (the shared inventory model, and eqcheck on top of it)",
+  "aard-scripts (the shared inventory model, and eqcheck and invclean on top of it)",
   "  aard status              model age, counts, invmon state, events, drifts, generations",
   "  aard scan                full scan: invdata, eqdata, keyring data, invdata <bag> per bag",
   "  aard verify              one invdata, compared with the model and applied; drift goes to drift.log",
@@ -18,8 +18,10 @@ M.HELP = {
   "  aard debug on|off        show raw tags and blocks, and debug lines",
   "  aard help                this list",
   "  eqcheck [deep|fresh]     upgrades and empty-slot candidates (inveq help: the eqcheck commands)",
-  "Settings: <profile>/aard-scripts-data/config.lua. Sends only read commands (invdata, eqdata, keyring data,",
-  "  invmon, wearable, compare <slot> wearable, invdetails <id>), and wear <id> when you click a [wear] link.",
+  "  invclean plan|clean|dispose|...  inventory cleanup (invclean help: the invclean commands)",
+  "Settings: <profile>/aard-scripts-data/config.lua. Sends read commands (invdata, eqdata, keyring data,",
+  "  invmon, wearable, compare <slot> wearable, invdetails <id>), wear <id> when you click a [wear] link,",
+  "  and sell/keep/drop/sacrifice <id> for invclean actions, each after a fresh invdata of that item.",
 }
 
 local INVMON_STATES = {

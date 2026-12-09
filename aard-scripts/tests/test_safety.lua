@@ -4,8 +4,11 @@
 -- aard-inveq sent for eqcheck / eqcheck deep), plus ONE mutating form, the
 -- [wear] link's `wear <digits>` / `wear <digits> <slot>`, only through
 -- aard.eq.wearClick (after a verify and its checks; tests in
--- test_eq_wear.lua). These tests fail if anything else is ever sent, and the
--- source check fails if a new send( path appears.
+-- test_eq_wear.lua), plus (Session C) invclean's four by-id actions
+-- `sell|keep|drop|sacrifice <digits>`, only through aard.ic_execute after
+-- aard.ic's verify read (tests in test_ic_*.lua). `destroy` is never sent.
+-- These tests fail if anything else is ever sent, and the source check fails
+-- if a new send( path appears.
 local T = require("testlib")
 local util = require("aard.util")
 local sender = require("aard.sender")
@@ -22,7 +25,12 @@ local function isAllowed(cmd)
     or string.find(cmd, "^invdetails %d+$") ~= nil
 end
 
-local HOSTILE = { "sell all", "sell 1", "keep 1", "unkeep 1", "drop 1", "sacrifice 1", "destroy 1",
+local function isAction(cmd)
+  return string.find(cmd, "^sell %d+$") ~= nil or string.find(cmd, "^keep %d+$") ~= nil
+    or string.find(cmd, "^drop %d+$") ~= nil or string.find(cmd, "^sacrifice %d+$") ~= nil
+end
+
+local HOSTILE = { "sell all", "unkeep 1", "destroy 1",
   "put 1 2", "get 1 2", "give 1 bob", "remove shield", "remove 1", "quaff 1", "eat 1", "invmon on",
   "invmon off", "invdata x", "invdata -1", "invdata 1 2", "invdata 1;sell all", "invdata 1\nsell all",
   " invdata", "invdata ", "eqdata ", "INVDATA", "keyring", "keyring list", "keyring get 1",
@@ -30,7 +38,18 @@ local HOSTILE = { "sell all", "sell 1", "keep 1", "unkeep 1", "drop 1", "sacrifi
   "compare head wearable containers", "compare Head wearable", "compare set all", "wearable x",
   "invdetails", "invdetails x", "invdetails 1 2", "invdetails 1;sell all", "wear", "wear all",
   "wear x", "wear 1;drop 1", "wear 1 Head", "wear 1 2", "wear 1 neck1 x", "wear 1\nsell all", " wear 1",
-  "wield 1", "hold 1" }
+  "wield 1", "hold 1",
+  -- Session C: the action forms are never read forms, and nothing else
+  -- that looks like them passes
+  "sell 1", "keep 1", "drop 1", "sacrifice 1" }
+
+-- Invclean's actions: anything but the four by-id forms is refused even
+-- with the purpose.
+local ACTION_HOSTILE = { "sell all", "sell", "sell 1 2", "sell all.ring", "sell ring", "sell 1.ring", "sell -1",
+  "sell 1;drop all", "sell 1\ndrop all", " sell 1", "sell 1 ", "Sell 1", "SELL 1", "keep all", "keep ring",
+  "unkeep 1", "drop all", "drop ring", "drop 1 2", "sacrifice all", "sacrifice corpse", "sac 1", "destroy 1",
+  "destroy all", "destroy 1 confirm", "confirm", "junk 1", "give 1 bob", "put 1 2", "get 1 2", "wear 1",
+  "invdata", "invdetails 1", "sell 1234567890123456", "keep 99999999999999999", "", 42, nil }
 
 T.test("the allowlist is exactly the read-only forms; wear is separate", function(c)
   c.eq(sender.ALLOWED, { "^invdata$", "^invdata %d+$", "^eqdata$", "^keyring data$", "^invmon$",
@@ -66,6 +85,30 @@ T.test("the allowlist is exactly the read-only forms; wear is separate", functio
   c.eq(sender.containerCommand("1;x"), nil)
 end)
 
+T.test("Session C: the action allowlist is exactly sell/keep/drop/sacrifice <digits>; destroy never", function(c)
+  c.eq(sender.ACTIONS, { "^sell %d+$", "^keep %d+$", "^drop %d+$", "^sacrifice %d+$" })
+  for _, cmd in ipairs({ "sell 4001833296", "keep 4001833296", "drop 4001833296", "sacrifice 4001833296",
+    "sell 1", "sacrifice 999999999999999" }) do
+    c.eq(sender.isAction(cmd), true, cmd)
+    c.eq(sender.isAllowed(cmd), false, "never a read: " .. cmd)
+    c.eq(sender.isWear(cmd), false, "never wear: " .. cmd)
+  end
+  for i = 1, #ACTION_HOSTILE + 2 do
+    c.eq(sender.isAction(ACTION_HOSTILE[i]), false, tostring(ACTION_HOSTILE[i]))
+  end
+  c.eq(sender.actionCommand("sell", 4001833296), "sell 4001833296")
+  c.eq(sender.actionCommand("sacrifice", "4001833296"), "sacrifice 4001833296")
+  for _, bad in ipairs({ { "destroy", 1 }, { "unkeep", 1 }, { "give", 1 }, { "put", 1 }, { "sell", "all" },
+    { "sell", "1;drop" }, { "sell", -1 }, { "sell", 1.5 }, { "sell", 1e15 }, { "sell", "1234567890123456" },
+    { "SELL", 1 }, { nil, 1 }, { "sell", nil } }) do
+    c.eq(sender.actionCommand(bad[1], bad[2]), nil, tostring(bad[1]) .. " " .. tostring(bad[2]))
+  end
+  -- nothing in the allowlists can ever produce destroy
+  for _, list in ipairs({ sender.ALLOWED, sender.WEAR, sender.ACTIONS }) do
+    for _, p in ipairs(list) do c.eq(string.find(p, "destroy", 1, true), nil, p) end
+  end
+end)
+
 T.test("the glue's gate: any other string never reaches send()", function(c)
   local home = T.root .. "/build/test-home-safety"
   os.execute('rm -rf "' .. home .. '"')
@@ -81,7 +124,19 @@ T.test("the glue's gate: any other string never reaches send()", function(c)
   -- The wear form never passes without the purpose; reads never with it.
   c.eq(gate("wear 1"), false)
   c.eq(gate("invdata", "wear"), false)
+  -- Session C: the actions only with purpose "invclean"; nothing else with it.
+  for _, cmd in ipairs({ "sell 1", "keep 1", "drop 1", "sacrifice 1" }) do
+    c.eq(gate(cmd), false, "no purpose: " .. cmd)
+    c.eq(gate(cmd, "wear"), false, "wear purpose: " .. cmd)
+  end
+  for i = 1, #ACTION_HOSTILE + 2 do
+    c.eq(gate(ACTION_HOSTILE[i], "invclean"), false, "invclean purpose: " .. tostring(ACTION_HOSTILE[i]))
+  end
+  c.eq(gate("invdata", "invclean"), false, "a read never with the action purpose")
   c.eq(fm.sent, {})
+  c.eq(gate("sell 4001833296", "invclean"), true, "the action form with its purpose")
+  c.eq(fm.sent, { "sell 4001833296" })
+  fm.sent = {}
   c.truthy(#fm.env.aard.refusedSends >= n - 4, "each refusal recorded (nil entries leave holes)")
   c.eq(fm.env.aard.engine.scanner.send, gate, "the scanner sends through the gate")
   c.eq(fm.env.aard.engine.toggle.send, gate, "the toggle sends through the gate")
@@ -176,14 +231,26 @@ T.test("source: one send() in the glue, inside the guarded gate", function(c)
   c.eq(count(main, "sendGMCP"), 0)
   c.eq(count(main, "sendTelnet"), 0)
   local gate = body(src("mudlet/main.lua"), "local function gateSend(cmd, purpose)")
-  c.truthy(string.find(gate, 'if purpose == "wear" then ok = sender.isWear(cmd) else ok = sender.isAllowed(cmd) end', 1, true),
-    "the gate checks the allowlist; wear only with its purpose")
+  c.truthy(string.find(gate, 'if purpose == "wear" then ok = sender.isWear(cmd)\n  elseif purpose == "invclean" then ok = sender.isAction(cmd)\n  else ok = sender.isAllowed(cmd) end', 1, true),
+    "the gate checks the allowlist; wear and the actions only with their purpose")
   c.truthy(string.find(gate, "if not ok then", 1, true), "refuses")
   c.truthy(string.find(gate, "send(cmd, false)", 1, true), "the send is inside the gate")
   -- The purpose "wear" is passed in exactly one place: aard.eq.wearClick.
   c.eq(count(main, '"wear"%)'), 0, "the glue never passes the wear purpose")
   local eqsrc = code(src("src/aard/eq.lua"))
   c.eq(count(eqsrc, '"wear"%)'), 1, "eq.lua passes it once")
+  -- The purpose "invclean" is passed in exactly one place: the executor's
+  -- transport in aard.ic (the executor builds the text with actions.build).
+  c.eq(count(main, '"invclean"%)'), 0, "the glue never passes the invclean purpose")
+  local icsrc = code(src("src/aard/ic.lua"))
+  c.eq(count(icsrc, '"invclean"%)'), 1, "ic.lua passes it once")
+  c.truthy(string.find(icsrc, 'send = function(cmd) return ic:send(cmd, "invclean") end', 1, true),
+    "only as the executor's transport")
+  for _, name in ipairs(packager.moduleNames(T.root)) do
+    if name ~= "ic" then
+      c.eq(count(code(src("src/aard/" .. name .. ".lua")), '"invclean"%)'), 0, name .. " never passes it")
+    end
+  end
   local click = body(src("src/aard/eq.lua"), "function Q:wearClick(n, done)")
   c.truthy(string.find(click, "self.engine:verify(function(rep)", 1, true), "verify first")
   c.truthy(string.find(click, "local why = self:wearRefusal(l)", 1, true), "then the checks")
@@ -194,7 +261,9 @@ T.test("source: one send() in the glue, inside the guarded gate", function(c)
 end)
 
 T.test("source: pure modules call the injected send in exactly two guarded places", function(c)
-  local expected = { scan = 1, toggle = 1, eq_scan = 1, eq = 3 }
+  -- Session C: ic = its send method + the two transports (deep scan, executor),
+  -- ic_execute = sendAction, ic_scan = sendSafe.
+  local expected = { scan = 1, toggle = 1, eq_scan = 1, eq = 3, ic = 3, ic_execute = 1, ic_scan = 1 }
   for _, name in ipairs(packager.moduleNames(T.root)) do
     local text = code(src("src/aard/" .. name .. ".lua"))
     c.eq(count(text, "[%.:]send%(") + count(text, "[^%w_%.:]send%("), expected[name] or 0, name)
@@ -206,6 +275,13 @@ T.test("source: pure modules call the injected send in exactly two guarded place
   c.truthy(string.find(es, "if not M.isEqRead(cmd) then", 1, true), "eq scan guard")
   local rec = body(src("src/aard/eq.lua"), "function Q:record(command)")
   c.truthy(string.find(rec, 'if not sender.isAllowed(command) or command == "invmon" then', 1, true), "record guard")
+  local ex = body(src("src/aard/ic_execute.lua"), "function Ex:sendAction(kind, id)")
+  c.truthy(string.find(ex, "local cmd, why = actions.build(kind, id)", 1, true), "the executor builds with actions.build")
+  c.truthy(string.find(ex, "if not cmd or not actions.isMutating(cmd) then", 1, true), "and checks the form")
+  local bld = body(src("src/aard/ic_actions.lua"), "function M.build(kind, id)")
+  c.truthy(string.find(bld, "local cmd = sender.actionCommand(kind, s)", 1, true), "built by aard.sender")
+  local ics = body(src("src/aard/ic_scan.lua"), "function Scanner:sendSafe(cmd)")
+  c.truthy(string.find(ics, "if not M.isAllowed(cmd) then", 1, true), "ic scan guard")
   local tg = code(src("src/aard/toggle.lua"))
   c.truthy(string.find(tg, 'self.send("invmon")', 1, true), "the toggle sends only the literal invmon")
 end)
@@ -224,6 +300,8 @@ T.test("source: no mutating command text anywhere", function(c)
       c.eq(count(text, '"wear "'), 1, "sender: wear")
       c.eq(count(text, '"invdata "'), 1, "sender: invdata")
       text = string.gsub(text, '"compare "', ""):gsub('"invdetails "', ""):gsub('"wear "', "")
+      -- the actions: built from the kind table, never a literal with a space
+      c.eq(count(text, 'kind .. " " .. t'), 1, "sender: the action builder")
     end
     for _, word in ipairs({ "sell", "keep", "unkeep", "drop", "sacrifice", "sac", "destroy", "get", "put",
       "give", "wear", "remove", "quaff", "eat", "junk", "confirm", "invdetails" }) do

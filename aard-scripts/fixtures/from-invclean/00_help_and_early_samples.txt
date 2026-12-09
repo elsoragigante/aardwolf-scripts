@@ -1,0 +1,135 @@
+help autokeep
+----------------------------------------------------------------------------
+Help Keywords : Autokeep.
+Help Category : Config.
+Related Helps : Keep, Config.
+Last Updated  : 2020-11-29 13:10:29.
+----------------------------------------------------------------------------
+
+Syntax:  autokeep                  - Toggle current autokeep setting.
+         autokeep on               - Turn on autokeep after buying items.
+         autokeep off              - Turn off autokeep after buying items.
+
+The autokeep command is a config option that will cause any items bought
+from stores or questmasters to be automatically kept.  Regardless of the
+setting, items won from the auction and market are automatically kept.
+
+See 'help keep' for more information on kept items and 'help config' for
+information on listing configuration options.
+
+----------------------------------------------------------------------------
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >
+
+help typetags
+----------------------------------------------------------------------------
+Help Keywords : Typetags.
+Help Category : Equipment.
+Related Helps : Invdetails, Invdata, ObjectId.
+Last Updated  : 2010-05-01 20:10:20.
+----------------------------------------------------------------------------
+This file is currently a placeholder for listing all the different types
+of tags found when using invdetails on an object.  Full details will be
+added soon (quicker if someone submits a list).
+----------------------------------------------------------------------------
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >
+help invdata
+----------------------------------------------------------------------------
+Help Keywords : Invdata Eqdata.
+Help Category : Equipment.
+Related Helps : Invdetails, Invmon, ObjectId, Invsort.
+Last Updated  : 2026-05-05 21:24:56.
+----------------------------------------------------------------------------
+Syntax: invdata (<container id>)
+        eqdata
+        invdata / eqdata ansi
+
+The 'invdata' and 'eqdata' commands are designed for use with client-side
+scripts and plugins.  They provide a standardized display of information
+about your own worn equipment (with 'eqdata') or carried inventory
+('invdata').  You may also use a container's objectid as an argument for
+invdata.  Doing so will list the output for the given container instead of
+carried inventory.
+
+The 'ansi' option causes the output to include regular ANSI color rather
+than the Aardwolf color codes.
+
+See 'help objectid' for a description of what object ID numbers mean and
+their intended use.
+
+The output for these commands is as follows:
+
+{tag}
+objectid,flags,itemname,level,type,unique,wear-loc,timer
+...
+{endtag}
+
+Tag: Displays eqdata, invdata, or invdata container-objectid, based on
+which argument was used.
+
+Flags: Lists any of the following flags as a string of letters (eg
+KIG); if none, field is blank.
+
+      N : Nolocate    I : Invis
+      K : Kept        G : Glowing
+      M : Magical     C : Item is cursed (nodrop and/or noremove)
+      H : Humming
+
+      Temporary item flags:
+      E : Envenomed   T : Tempered
+      W : Weakened
+
+Itemname: Gives the item name, with MUD color codes.
+
+Level: Item's level.
+
+Type: Item type, from the following list.
+
+      1 : Light              15 : Boat
+      2 : Scroll             16 : Mob Corpse
+      3 : Wand               17 : Player Corpse
+      4 : Stave              18 : Fountain
+      5 : Weapon             19 : Pill
+      6 : Treasure           20 : Portal
+      7 : Armor              21 : Beacon
+      8 : Potion             22 : Gift Card
+      9 : Furniture          23 : Unused
+     10 : Trash              24 : Raw Material
+     11 : Container          25 : Campfire
+     12 : Drink Container    26 : Forge
+     13 : Key                27 : Runestone
+     14 : Food
+
+Unique: Returns 1 if unique (see 'help object flags'), 0 if not.
+
+Wear-loc: Number of current wear-location.  This has the potential to
+vary from race to race; type 'wearable' for a list of location numbers.
+Returns -1 if the item is not worn.
+
+Timer: Number of seconds until item disintegrates, or -1 if item has no
+timer.
+
+Endtag: After all items have been listed, displays either /eqdata or
+/invdata, depending on the command used.  Container ID is not displayed.
+----------------------------------------------------------------------------
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >
+inv filter looted
+( 6) ** Items on Keyring **
+No items found with those filter options.
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >
+
+look in bag
+The Vladia's Shopping Bag contains:
+     (Glow) (Hum) (Nolocate) x|| A MAGIC SCHOOL BUS ||x (1)
+     an entry pass (1)
+     a fishing permit (10)
+     (Glow) a Pet Store Employee ID Card (1)
+     an Aardwolf Newbie Guide - Unedited (type read newguide) (1)
+     (Hum) Aylorian Academy portal (1)
+
+[833/833hp 609/609mn 957/957mv 0qt 954tnl] >
+keyring
+keyring [option] - options are put, get, list, sort, replace, timers, filter and data.

@@ -1,0 +1,10 @@
+invdetails 3887166067
+drop boots
+sacrifice boots
+{invdetails}
+{invheader}3887166067|1|Armor|0|1|feet|nosell, auctioned, v3||||1|||10
+{statmod}Strength|1
+{/invdetails}
+You drop Aylorian Academy training boots.
+
+[833/833hp 614/614mn 957/957mv 40qt 141tnl] > The Foundation is not impressed with Aylorian Academy training boots.
