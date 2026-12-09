@@ -78,36 +78,11 @@ jobs:
       - name: Write the release notes
         env:
           FULL: ${{ steps.version.outputs.full }}
-          BASE: ${{ steps.version.outputs.base }}
         run: |
-          # The CHANGELOG section of this version: "## [0.3.0-beta.1]" if there
-          # is one, else "## [0.3.0]", up to the next "## [" heading.
-          section() {
-            awk -v h="## [$1]" '
-              index($0, "## [") == 1 { if (on) exit; if (index($0, h) == 1) { on = 1; next } }
-              on { print }
-            ' aard-scripts/CHANGELOG.md | sed -e '/./,$!d'
-          }
-          notes=$(section "$FULL")
-          [ -n "$notes" ] || notes=$(section "$BASE")
-          if [ -z "$notes" ]; then
-            prev=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)
-            if [ -n "$prev" ]; then range="$prev..$GITHUB_SHA"; else range="$GITHUB_SHA"; fi
-            notes="No CHANGELOG entry for $BASE. Commits${prev:+ since $prev}:"$'\n\n'"$(git log --no-merges --format='- %s' "$range" -- aard-scripts)"
-          fi
-          {
-            printf '%s\n\n' "$notes"
-            cat <<'NOTES'
-          ## Install
-
-          1. Download the `.mpackage` file below (the `.sha256` file holds its checksum).
-          2. In Mudlet: **Package Manager → Install**, pick the file. `aard help` answers.
-          3. **Updating:** Mudlet refuses to install a package that is already installed, so uninstall `aard-scripts` in the Package Manager first, then install the new file. Your settings in `aard-scripts-data/` are kept.
-          4. **Coming from the old standalone packages:** uninstall `aard-inveq` (and, once aard-scripts covers it, `aard-invclean`) and restart Mudlet. See the [aard-scripts README](https://github.com/${{ github.repository }}/blob/main/aard-scripts/README.md).
-
-          aard-scripts is an unofficial third-party script, not made or endorsed by Aardwolf. It sends read-only commands on its own; the only command that changes anything (`wear <id>`) is sent only when you click a `[wear]` link.
-          NOTES
-          } > release-notes.md
+          # docs/guide.md (the quick-start guide), then the CHANGELOG section
+          # "## [<full>]" or "## [<X.Y.Z>]" (else the commit subjects since the
+          # previous tag), then the install paragraph: aard-scripts/tools/notes.lua.
+          luajit aard-scripts/tools/notes.lua "$FULL" "${{ github.repository }}" > release-notes.md
           cat release-notes.md
 
       - name: Create the GitHub Release

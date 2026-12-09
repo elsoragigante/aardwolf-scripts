@@ -3,13 +3,16 @@
 -- Checks, in order: the working tree is clean, the branch is main, local main
 -- equals origin/main (after a `git fetch origin`), every package's tests
 -- pass, the packager version has a CHANGELOG entry, the tag matches the
--- version, the tag does not exist yet, and the package builds with it.
+-- version, the tag does not exist yet, the package builds with it, and the
+-- release notes (tools/notes.lua) begin with docs/guide.md; a preview of the
+-- notes is written to the ignored aard-scripts/build/release-notes.md.
 -- Then prints the `git tag` and `git push origin <tag>` commands to run.
 -- It never tags, pushes or changes a tracked file by itself (the test build
 -- goes to the ignored aard-scripts/build/). Policy: docs/releasing.md.
 local here = string.match(arg and arg[0] or "", "^(.*)[/\\]") or "."
 package.path = here .. "/?.lua;" .. package.path
 local packager = require("packager")
+local notes = require("notes")
 
 local PACKAGES = { "aard-scripts", "aard-inveq", "aard-invclean", "aard-baseui" }
 
@@ -89,6 +92,14 @@ if tagOk then
     rc == 0 and remoteTag or ("ls-remote failed: " .. remoteTag))
   local out, c = sh("luajit '" .. top .. "/aard-scripts/tools/build.lua' --version '" .. full .. "'")
   check("builds as aard-scripts-" .. full .. ".mpackage", c == 0, out)
+  local okNotes, text = pcall(notes.forVersion, top .. "/aard-scripts", full)
+  local guide = packager.guide(top .. "/aard-scripts")
+  if check("release notes begin with docs/guide.md (preview: aard-scripts/build/release-notes.md)",
+    okNotes and string.sub(text, 1, #(string.gsub(guide, "%s+$", ""))) == string.gsub(guide, "%s+$", ""),
+    tostring(text)) then
+    local f = io.open(top .. "/aard-scripts/build/release-notes.md", "w")
+    if f then f:write(text) f:close() end
+  end
 end
 
 print("")

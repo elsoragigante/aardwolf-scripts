@@ -9,6 +9,16 @@ None of the versions below was published as a release: they were built from the 
 ### Added
 - Fixtures from the first Mudlet use of 0.3.0: `invmon_03_unverified_drop_sell_eat_quaff.txt` (real `{invmon}3` for a drop and a sale, `{invmon}7` for food and a potion, with their order) and `invclean_01_dispose_with_invmon_actions_log.txt` (the first invclean dispose: verify read, drop, sacrifice, `1 gold coin`, confirmed by `{invmon}3`); replay tests; docs/formats.md updated. No change to shipped behavior.
 
+## [0.3.1] - 2026-12-08
+
+### Added
+- `aard guide`: a short quick start in the game window (hunt, upgrade with `eqcheck`, `invclean plan` / `keep` / `clean` / `mark` / `dispose`, repeat, and what to type if something looks wrong). Listed in `aard help`.
+- On the first load after a fresh install (no `aard-scripts-data/config.lua` yet) one line: "type aard guide for a quick start". It is printed once (a marker file, `aard-scripts-data/guide-hint-shown.txt`, keeps it from coming back).
+- `docs/guide.md` is the single source of that text: `aard guide`, the top of the root README.md and the start of the release notes use it; `tests/test_guide.lua` fails if the copies drift.
+
+### Changed
+- The release notes are written by `tools/notes.lua` (guide, then the CHANGELOG section, then the install paragraph); `tools/release.lua` checks them and writes a preview to `build/release-notes.md`. The install paragraph now names invclean's actions next to `wear`.
+
 ## [0.3.0] - 2026-12-08
 
 Session C: aard-invclean 0.5.0's features run on the shared inventory model. Not yet run in Mudlet.

@@ -14,7 +14,7 @@ aard-scripts is published as a GitHub Release: a `.mpackage` file plus its `.sha
 - The version is `VERSION` in `aard-scripts/tools/packager.lua`, always plain `X.Y.Z`. The `-beta.N` part exists only in the tag; the workflow stamps it into the built package (`build.lua --version`), the source never carries it.
 - A version bump and its `## [X.Y.Z] - YYYY-MM-DD` section in `aard-scripts/CHANGELOG.md` go in the same commit. Until then, changes are listed under `## [Unreleased]`; the bump renames that section.
 - The workflow requires the tag's `X.Y.Z` to equal `VERSION`, and the tag always follows the packager version (decided): a fix made after `v0.3.0-beta.1` bumps the version to 0.3.1 (with its CHANGELOG section) and the next tag is `v0.3.1-beta.1`. `v0.3.0-beta.2` exists only when 0.3.0 itself is released again, for example after a bad build or a rebuild following a docs or tooling fix that leaves `VERSION` at 0.3.0.
-- The release notes come from the CHANGELOG section `## [<full tag version>]` if one exists, else `## [X.Y.Z]`, else the commit subjects touching `aard-scripts/` since the previous tag.
+- The release notes (`tools/notes.lua`) begin with the quick-start guide, `docs/guide.md` (the single source also used by `aard guide` and the root README.md), then the CHANGELOG section `## [<full tag version>]` if one exists, else `## [X.Y.Z]`, else the commit subjects touching `aard-scripts/` since the previous tag, then the install paragraph. `tools/release.lua` writes a preview to `aard-scripts/build/release-notes.md`.
 
 ## What the workflow does
 
@@ -24,7 +24,7 @@ aard-scripts is published as a GitHub Release: a `.mpackage` file plus its `.sha
 2. Runs every package's tests (aard-scripts, aard-inveq, aard-invclean, aard-baseui); any failure stops it.
 3. Checks the tag: `v` + `X.Y.Z` with an optional `-alpha.N` / `-beta.N` / `-rc.N`; `X.Y.Z` must equal `VERSION` in `tools/packager.lua`; the tagged commit must be on `main`. Otherwise it stops with a message saying which.
 4. Builds `luajit aard-scripts/tools/build.lua --version <X.Y.Z[-beta.N]>` → `aard-scripts/build/aard-scripts-<version>.mpackage`, then `sha256sum` → `aard-scripts-<version>.mpackage.sha256`. The installed package name (`mpackage` in `config.lua`) stays `aard-scripts`, so a new version replaces the old one in the Package Manager.
-5. Writes the release notes (CHANGELOG section + an install paragraph).
+5. Writes the release notes with `luajit aard-scripts/tools/notes.lua <version> <owner/repo>` (guide + CHANGELOG section + install paragraph).
 6. `gh release create <tag>` with the two files, title `aard-scripts <version>`, marked **pre-release** when the tag has a suffix.
 
 `permissions: contents: write`, nothing else; it uses the built-in `GITHUB_TOKEN`, given only to the last step. `.github/workflows/test.yml` runs the same tests on every push to `main` and on pull requests, with read-only permissions.

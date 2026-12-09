@@ -101,6 +101,7 @@ function aard.importPath() return aard.dataDir() .. "/inveq-import.lua" end
 function aard.invcleanDir() return getMudletHomeDir() .. "/aard-invclean-data" end
 function aard.icImportPath() return aard.dataDir() .. "/invclean-import.lua" end
 function aard.unverifiedPath() return aard.dataDir() .. "/unverified-events.log" end
+function aard.guideHintPath() return aard.dataDir() .. "/guide-hint-shown.txt" end
 function aard.icPaths()
   local d = aard.dataDir()
   return { rules = d .. "/rules.lua", cache = d .. "/cache.lua", marks = d .. "/marks.lua",
@@ -518,6 +519,8 @@ function aard.command(args)
   local e = aard.engine
   if a == "" or a == "help" then
     for _, l in ipairs(text.HELP) do say(l) end
+  elseif a == "guide" then
+    for _, l in ipairs(text.guideLines(require("aard.guide"))) do echo(l .. "\n") end
   elseif a == "status" then
     for _, l in ipairs(text.status(e:status(), aard.version)) do say(l) end
   elseif a == "scan" then
@@ -677,6 +680,19 @@ end)
 for _, w in ipairs(configWarnings) do say(w) end
 for _, m in ipairs(configMessages or {}) do say(m) end
 if configLoaded then say("settings loaded from " .. aard.configPath()) end
+-- First load after a fresh install (no config.lua yet): one hint, once. A
+-- marker file in the data folder keeps it from printing again.
+do
+  local function exists(path)
+    local f = io.open(path, "r")
+    if f then f:close() return true end
+    return false
+  end
+  if not exists(aard.configPath()) and not exists(aard.guideHintPath()) then
+    say(text.GUIDE_HINT)
+    writeText(aard.guideHintPath(), "aard-scripts printed 'type aard guide for a quick start' once.\n")
+  end
+end
 if gmcpLevel() then aard.engine:setCharLevel(gmcpLevel()) end
 if aard.eq then aard.eq.levelWatch:update((characterLevel())) end
 -- Package scripts later in the tree have run by the first timer tick.

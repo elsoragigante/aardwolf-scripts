@@ -23,6 +23,7 @@ local files = {
   "test_safety",
   "test_glue",
   "test_build",
+  "test_guide",
   -- aard-inveq 0.5.1's suite, ported (Session B)
   "test_eq_colors",
   "test_eq_wearable",

@@ -7,7 +7,7 @@
 local M = {}
 
 M.PACKAGE = "aard-scripts"
-M.VERSION = "0.3.0"
+M.VERSION = "0.3.1"
 M.AUTHOR = "elsoragigante"
 M.DESCRIPTION = "Aardwolf: one shared inventory model (seeding scan, kept current by invmon events, verify with drift log) and eqcheck on top of it (Session B, the features of aard-inveq 0.5.1)."
 
@@ -53,15 +53,23 @@ function M.moduleNames(root)
   return names
 end
 
+-- The quick-start guide: docs/guide.md, the single source of `aard guide`,
+-- the top of the root README.md and the start of the release notes.
+M.GUIDE_PATH = "docs/guide.md"
+function M.guide(root) return readFile(root .. "/" .. M.GUIDE_PATH) end
+
 -- The Script item's Lua code.
 function M.script(root, version)
   local parts = {}
   for _, name in ipairs(M.moduleNames(root)) do
+    assert(name ~= "guide", "src/aard/guide.lua would clash with the generated aard.guide")
     local src = readFile(root .. "/src/aard/" .. name .. ".lua")
     assert(loadstring(src, name), "module does not compile: " .. name)
     parts[#parts + 1] = string.format(
       'package.preload["aard.%s"] = function(...)\n%s\nend\n', name, src)
   end
+  parts[#parts + 1] = string.format(
+    'package.preload["aard.guide"] = function(...)\nreturn %q\nend\n', M.guide(root))
   local main = readFile(root .. "/mudlet/main.lua")
   local preloads = table.concat(parts, "\n")
   local n

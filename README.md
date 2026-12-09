@@ -2,18 +2,44 @@
 
 Mudlet (Lua) scripts for [Aardwolf](https://www.aardwolf.com/). Each script family lives in its own folder and builds into one Mudlet package you install with the Package Manager.
 
-> **Beta, unofficial.** These are third-party scripts written by a player. They are not made, reviewed or endorsed by Aardwolf or by Mudlet, and they are still in beta: expect rough edges and report problems in the repository's Issues. You are responsible for using them within Aardwolf's rules.
->
-> **What they send to the game.** aard-scripts sends only read-only commands on its own (`invdata`, `eqdata`, `keyring data`, `invmon`, `wearable`, `compare <slot> wearable`, `invdetails <id>`), all through one allowlist that the tests check against hostile game output. Commands that change anything are sent only on your click or confirmation, each right after a fresh read of that item: `wear <id>` from a `[wear]` link, and invclean's `sell <id>`, `keep <id>`, `drop <id>` + `sacrifice <id>` (never `destroy`, never keywords or `all`). Details: the "Safety" section of [`aard-scripts/CLAUDE.md`](aard-scripts/CLAUDE.md) and [`aard-scripts/README.md`](aard-scripts/README.md).
+<!-- guide:start (copied from aard-scripts/docs/guide.md; edit that file, a test checks this copy) -->
+## How to use it
+
+1. Go on a hunt.
+2. Return to a safe room.
+3. Run `eqcheck` and click the [wear] links to upgrade your equipment.
+4. Run `invclean plan` to see what would be sold.
+5. Run `invclean keep <id>` for anything you want to keep.
+6. At a shop, run `invclean clean` to sell the rest. Items the shop refuses go on a REFUSED list: mark the ones you want gone with `invclean mark <id>` (or leave them and try another shop).
+7. Anywhere, run `invclean dispose` to drop and sacrifice everything you marked (it shows a confirmation screen first).
+8. Repeat.
+
+### If something looks wrong
+
+- `invclean stop` aborts a run.
+- `invclean log` shows what it did.
+- `invclean marks` shows what is marked.
+- `invclean unmark <id>` changes your mind.
+- `aard status` shows the state of the inventory data.
+- `aard help` lists everything.
+<!-- guide:end -->
+
+> **Beta:** aard-scripts is a pre-1.0 beta from a player, not made or endorsed by Aardwolf or Mudlet; expect rough edges and report problems in Issues.
 
 ## Install (aard-scripts)
 
 1. Open the repository's **[Releases](https://github.com/elsoragigante/aardwolf-scripts/releases)** page and download `aard-scripts-<version>.mpackage` from the newest release. Betas are marked **Pre-release**; until 1.0 the newest release is usually one of those. The `.sha256` file next to it holds the file's checksum.
-2. In Mudlet: **Package Manager → Install**, pick the downloaded file. Type `aard help` to check it loaded.
+2. In Mudlet: **Package Manager → Install**, pick the downloaded file. Type `aard help` to check it loaded; `aard guide` prints the steps above in the game window.
 3. **Updating:** Mudlet does not install a package over one that is already installed, so first uninstall `aard-scripts` in the Package Manager, then install the new file. Your settings and data in `<profile>/aard-scripts-data/` are kept.
 4. **If you used the old standalone packages:** uninstall `aard-inveq` and `aard-invclean` before or right after installing aard-scripts (0.3.0 or later), then restart Mudlet. Their settings (and invclean's rules, marks and details cache) are imported once. See [Moving from aard-inveq](aard-scripts/README.md#moving-from-aard-inveq-to-the-built-in-eqcheck) and [Moving from aard-invclean](aard-scripts/README.md#moving-from-aard-invclean-to-the-built-in-invclean).
 
 What changed in each version: [`aard-scripts/CHANGELOG.md`](aard-scripts/CHANGELOG.md). How releases are made: [`aard-scripts/docs/releasing.md`](aard-scripts/docs/releasing.md). The other packages (aard-inveq, aard-invclean, aard-baseui) are not released; build them from source (each README).
+
+## Status and what it sends
+
+> **Beta, unofficial.** These are third-party scripts written by a player. They are not made, reviewed or endorsed by Aardwolf or by Mudlet, and they are still in beta: expect rough edges and report problems in the repository's Issues. You are responsible for using them within Aardwolf's rules.
+>
+> **What they send to the game.** aard-scripts sends only read-only commands on its own (`invdata`, `eqdata`, `keyring data`, `invmon`, `wearable`, `compare <slot> wearable`, `invdetails <id>`), all through one allowlist that the tests check against hostile game output. Commands that change anything are sent only on your click or confirmation, each right after a fresh read of that item: `wear <id>` from a `[wear]` link, and invclean's `sell <id>`, `keep <id>`, `drop <id>` + `sacrifice <id>` (never `destroy`, never keywords or `all`). Details: the "Safety" section of [`aard-scripts/CLAUDE.md`](aard-scripts/CLAUDE.md) and [`aard-scripts/README.md`](aard-scripts/README.md).
 
 ## Families
 

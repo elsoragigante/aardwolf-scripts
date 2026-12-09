@@ -17,12 +17,31 @@ M.HELP = {
   "  aard stop                abort a running scan, verify, toggle, eqcheck or recording",
   "  aard debug on|off        show raw tags and blocks, and debug lines",
   "  aard help                this list",
+  "  aard guide               a quick start: hunt, upgrade, sell, dispose, repeat",
   "  eqcheck [deep|fresh]     upgrades and empty-slot candidates (inveq help: the eqcheck commands)",
   "  invclean plan|clean|dispose|...  inventory cleanup (invclean help: the invclean commands)",
   "Settings: <profile>/aard-scripts-data/config.lua. Sends read commands (invdata, eqdata, keyring data,",
   "  invmon, wearable, compare <slot> wearable, invdetails <id>), wear <id> when you click a [wear] link,",
   "  and sell/keep/drop/sacrifice <id> for invclean actions, each after a fresh invdata of that item.",
 }
+
+-- The quick-start guide for the game window, from docs/guide.md's markdown
+-- (the single source, embedded at build time as aard.guide): heading marks
+-- ("## ", "### ") and backticks are removed, everything else is kept as is,
+-- one game line per file line. Trailing blank lines are dropped.
+function M.guideLines(md)
+  local out = {}
+  for line in string.gmatch(tostring(md or "") .. "\n", "([^\n]*)\n") do
+    line = string.gsub(line, "\r$", "")
+    line = string.gsub(line, "^#+%s+", "")
+    line = string.gsub(line, "`", "")
+    out[#out + 1] = line
+  end
+  while #out > 0 and out[#out] == "" do out[#out] = nil end
+  return out
+end
+
+M.GUIDE_HINT = "type aard guide for a quick start"
 
 local INVMON_STATES = {
   on = "on (events keep the model current)",
