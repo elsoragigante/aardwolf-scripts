@@ -28,7 +28,7 @@ The user wants ONE package, aard-scripts, with a shared core plus the features o
 
 ## Names (prefix `aard`)
 - Global `aard` (with `aard._package = "aard-scripts"`), alias `aard ...`, event handler user `aard`, modules `aard.<name>`, data folder `<profile>/aard-scripts-data/` (the folder name uses the package name, as the user asked). Checked against the other families: inveq, invclean, BaseUI/aardMapTriggers. A foreign global `aard` is never overwritten: the package prints one line and does nothing.
-- Package name `aard-scripts`; version `VERSION` in `tools/packager.lua` only (0.2.0).
+- Package name `aard-scripts`; version `VERSION` in `tools/packager.lua` only (0.2.2), always plain X.Y.Z. A release build stamps the tag's full version (`build.lua --version 0.3.0-beta.1`, or `AARD_BUILD_VERSION`): file `aard-scripts-<version>.mpackage`, `version` in config.lua and the script; `mpackage` stays `aard-scripts`.
 - Exceptions (asked for by the user, Session B): the aliases `eqcheck` and `inveq`, and the global `inveq` (the compatibility shim), all from aard-inveq; created only while aard-inveq is not installed, so the two never coexist. Recordings and the import store live in `aard-scripts-data/`.
 
 ## Boundaries
@@ -36,6 +36,12 @@ The user wants ONE package, aard-scripts, with a shared core plus the features o
 - Self-contained: code from aard-invclean/aard-inveq (colors, itemdata, capture, scan, screen, config, glue, build tool, fakemudlet, testlib, and in Session B aard-inveq's modules and tests) is COPIED. Never `require` across packages. Runtime looks at other packages: `type(invclean) == "table"` decides whether invmon is turned on automatically; a foreign `inveq` global switches the eq module off; `<profile>/aard-inveq-data/config.lua` is READ once for the import, never written.
 - `fixtures/`: real captures, never edited. `fixtures/from-invclean/`, `fixtures/from-inveq/` are copies (provenance in fixtures/README.md). Synthetic lines go in the tests, marked as such.
 - Unknown formats (docs/formats.md, "Still unconfirmed"): ask the user for a capture.
+
+## Versions and releases (policy: `docs/releasing.md`, root `../CLAUDE.md`)
+- Changing shipped behavior: bump `VERSION` in `tools/packager.lua` (pre-1.0: minor = new feature/module/migration step, patch = fix) and update `tests/test_build.lua`'s version check, and add the `CHANGELOG.md` section, all in the same commit. Docs/tests/tooling only: no bump.
+- Never tag, release or push a tag. The user does it after `luajit aard-scripts/tools/release.lua v<version>[-beta.N]` (pre-flight only); `.github/workflows/release.yml` builds and publishes.
+- Planned: no release for 0.2.x; `v0.3.0-beta.1` after Session C; 1.0.0 after a multi-week beta and real captures of the unverified invmon events (drop/sell, consume, vault, keyring).
+- The package ships only `config.lua` and `aard-scripts.xml` (the script: `mudlet/main.lua` + `src/aard/*.lua`). Never put profile paths, account details or personal notes in code, docs or fixtures: the repository is public.
 
 ## Exceptions agreed with the user
 - Git: work directly on `main` (no branch per session), commit as you go, push `main` when the session is done and tests pass.

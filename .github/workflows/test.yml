@@ -1,0 +1,36 @@
+# Runs every package's test suite on each push to main and on pull requests.
+# No build, no release.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install LuaJIT, zip, unzip, xmllint
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit zip unzip libxml2-utils
+          luajit -v
+
+      - name: Run every package's tests
+        run: |
+          status=0
+          for pkg in aard-scripts aard-inveq aard-invclean aard-baseui; do
+            if [ -f "$pkg/tests/run.lua" ]; then
+              echo "::group::$pkg"
+              luajit "$pkg/tests/run.lua" || { echo "::error::$pkg tests failed"; status=1; }
+              echo "::endgroup::"
+            fi
+          done
+          exit $status

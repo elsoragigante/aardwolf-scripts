@@ -11,6 +11,27 @@ M.VERSION = "0.2.2"
 M.AUTHOR = "elsoragigante"
 M.DESCRIPTION = "Aardwolf: one shared inventory model (seeding scan, kept current by invmon events, verify with drift log) and eqcheck on top of it (Session B, the features of aard-inveq 0.5.1)."
 
+-- A release version: "X.Y.Z" or "X.Y.Z-alpha.N" / "-beta.N" / "-rc.N", with or
+-- without a leading "v" (a git tag). Returns the plain version "X.Y.Z", the
+-- pre-release part ("beta.1") or nil, and the full version without the "v";
+-- nil plus a message for anything else. Used by tools/build.lua (the
+-- --version override), tools/release.lua and the release workflow.
+function M.parseVersion(s)
+  if type(s) ~= "string" then return nil, "no version given" end
+  local full = string.match(s, "^v?(.*)$")
+  local base, pre = string.match(full, "^(%d+%.%d+%.%d+)%-(%a+%.%d+)$")
+  if base then
+    local kind = string.match(pre, "^(%a+)")
+    if kind ~= "alpha" and kind ~= "beta" and kind ~= "rc" then
+      return nil, "pre-release must be -alpha.N, -beta.N or -rc.N: " .. s
+    end
+    return base, pre, full
+  end
+  base = string.match(full, "^(%d+%.%d+%.%d+)$")
+  if base then return base, nil, full end
+  return nil, "not a version (X.Y.Z or X.Y.Z-beta.N, optional leading v): " .. s
+end
+
 local function readFile(path)
   local f = assert(io.open(path, "rb"), "cannot read " .. path)
   local s = f:read("*a")

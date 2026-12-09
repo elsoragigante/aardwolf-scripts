@@ -2,6 +2,19 @@
 
 Mudlet (Lua) scripts for [Aardwolf](https://www.aardwolf.com/). Each script family lives in its own folder and builds into one Mudlet package you install with the Package Manager.
 
+> **Beta, unofficial.** These are third-party scripts written by a player. They are not made, reviewed or endorsed by Aardwolf or by Mudlet, and they are still in beta: expect rough edges and report problems in the repository's Issues. You are responsible for using them within Aardwolf's rules.
+>
+> **What they send to the game.** aard-scripts sends only read-only commands on its own (`invdata`, `eqdata`, `keyring data`, `invmon`, `wearable`, `compare <slot> wearable`, `invdetails <id>`), all through one allowlist that the tests check against hostile game output. The only command that changes anything, `wear <id>`, is sent only when you click a `[wear]` link, after a fresh inventory read confirms the item is still a valid upgrade. Details: the "Safety" section of [`aard-scripts/CLAUDE.md`](aard-scripts/CLAUDE.md) and [`aard-scripts/README.md`](aard-scripts/README.md).
+
+## Install (aard-scripts)
+
+1. Open the repository's **[Releases](https://github.com/elsoragigante/aardwolf-scripts/releases)** page and download `aard-scripts-<version>.mpackage` from the newest release. Betas are marked **Pre-release**; until 1.0 the newest release is usually one of those. The `.sha256` file next to it holds the file's checksum.
+2. In Mudlet: **Package Manager → Install**, pick the downloaded file. Type `aard help` to check it loaded.
+3. **Updating:** Mudlet does not install a package over one that is already installed, so first uninstall `aard-scripts` in the Package Manager, then install the new file. Your settings and data in `<profile>/aard-scripts-data/` are kept.
+4. **If you used the old standalone packages:** uninstall `aard-inveq` (and, once aard-scripts covers its features, `aard-invclean`) before or right after installing aard-scripts, then restart Mudlet. aard-inveq's settings are imported once. See [Moving from aard-inveq](aard-scripts/README.md#moving-from-aard-inveq-to-the-built-in-eqcheck).
+
+What changed in each version: [`aard-scripts/CHANGELOG.md`](aard-scripts/CHANGELOG.md). How releases are made: [`aard-scripts/docs/releasing.md`](aard-scripts/docs/releasing.md). The other packages (aard-inveq, aard-invclean, aard-baseui) are not released; build them from source (each README).
+
 ## Families
 
 | Folder | What it does |
@@ -18,4 +31,6 @@ Mudlet (Lua) scripts for [Aardwolf](https://www.aardwolf.com/). Each script fami
 - **Pure Lua in `src/`**, tested outside Mudlet with LuaJIT: `luajit aard-<name>/tests/run.lua`. Mudlet-specific code stays in a thin `mudlet/` layer.
 - **Recorder first:** real game output is captured into `fixtures/` before a parser is written for it, and `docs/formats.md` describes each format.
 
-See [`CLAUDE.md`](CLAUDE.md) for the working conventions (branches, commits, tests).
+- **CI:** `.github/workflows/test.yml` runs every package's tests on each push to `main` and on pull requests; `.github/workflows/release.yml` builds and publishes aard-scripts when a `v*` tag is pushed.
+
+See [`CLAUDE.md`](CLAUDE.md) for the working conventions (branches, commits, tests, versions).

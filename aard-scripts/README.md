@@ -74,14 +74,20 @@ When your level goes up (GMCP), `[inveq] you reached level N, type eqcheck to lo
 
 The dual-wield rule, as in aard-inveq: while a shield is worn or anything is held, eqcheck suggests nothing for an empty `second` slot and prints `second: skipped (...)`; not checked: the off-hand weapon's weight and the dual wield skill.
 
+## Install
+
+Download the `.mpackage` from the repository's Releases page (see the [root README](../README.md#install-aard-scripts)), or build it yourself (below). Changes per version: [`CHANGELOG.md`](CHANGELOG.md).
+
 ## Build and test
 
 ```bash
 luajit aard-scripts/tools/build.lua
 ```
 
+writes `build/aard-scripts.mpackage`. With `--version 0.3.0-beta.1` (what the release workflow does) it writes `build/aard-scripts-0.3.0-beta.1.mpackage` with that version inside; the plain part must equal `VERSION` in `tools/packager.lua`. Releases: [`docs/releasing.md`](docs/releasing.md).
+
 ```bash
 luajit aard-scripts/tests/run.lua
 ```
 
-Docs: [`docs/formats.md`](docs/formats.md) (what the game prints), [`docs/api.md`](docs/api.md) (the internal API and the `inveq` shim), [`docs/mudlet.md`](docs/mudlet.md) (Mudlet APIs, install, manual checklist).
+Docs: [`docs/formats.md`](docs/formats.md) (what the game prints), [`docs/api.md`](docs/api.md) (the internal API and the `inveq` shim), [`docs/mudlet.md`](docs/mudlet.md) (Mudlet APIs, install, manual checklist), [`docs/releasing.md`](docs/releasing.md) (versions and releases).

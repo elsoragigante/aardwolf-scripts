@@ -40,7 +40,7 @@ luajit aard-scripts/tools/build.lua
 writes `aard-scripts/build/aard-scripts.mpackage`. Version: `VERSION` in `tools/packager.lua` only.
 
 - **Install:** Package Manager → Install → `build/aard-scripts.mpackage`. `aard help` answers.
-- **Upgrade:** uninstall, then install the new file. `aard-scripts-data/` survives.
+- **Upgrade:** uninstall, then install the new file. `aard-scripts-data/` survives. Checked in Mudlet's source (development branch, December 2026): `Host::installPackage` refuses a package whose name is already installed (only the Package Manager's repository "update" path uninstalls first), so installing over an older version from a file does not work. The name starts from the file name and is replaced by the one read from `config.lua` (the `mpackage` field, as Mudlet's own exporter writes it; that `getPackageConfig` reads exactly this field was not seen verbatim). Release files are named `aard-scripts-<version>.mpackage` and rely on that: not yet tried in Mudlet; the first release's step 5 in `docs/releasing.md` checks that the Package Manager lists `aard-scripts`.
 - **Uninstall:** Package Manager → Uninstall. If the package had turned invmon on, it sends `invmon` once (you see `You will no longer see inventory update tags.`), so tags never reach the screen without the trigger that hides them.
 
 ## Coexistence with aard-inveq
