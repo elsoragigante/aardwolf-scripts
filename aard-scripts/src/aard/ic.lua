@@ -132,7 +132,10 @@ function M.new(o)
     end,
     wantsLines = function() return ic.scanner:wantsLines() end,
     feed = function(line) return ic.scanner:feed(line) end,
-    isBusy = function() return ic.scanner:isRunning() end,
+    -- our reads (the deep scan) and the moment between the model's reads
+    -- and it: a bare prompt then is ours (aard-invclean's four leftover
+    -- prompts); action replies' prompts are not hidden (as before)
+    isBusy = function() return ic.scanner:isRunning() or ic.modelWait ~= nil end,
   }
   ic.removeListener = ic.engine:onEvent(function(ev) ic:onEvent(ev) end)
   return ic
@@ -725,7 +728,7 @@ function IC:verifyStep(step, ctx, done)
     end
     local text = table.concat(diffs, "; ")
     self:logAction("VERIFY", label .. ": " .. text)
-    local e = entryFor(rep, step.target.id)
+    local e = entryFor(rep, step.target.id) or run.unexpected[step.target.id]
     if e and not e.expected then
       run.needVerify = true
       return done({ stop = "the inventory changed in a way the model did not expect before '" .. label
@@ -751,6 +754,13 @@ function IC:verifyStep(step, ctx, done)
     self.stats.verifies = self.stats.verifies + 1
     run.verifies = run.verifies + 1
     run.needVerify = false
+    for _, list in ipairs({ rep.added, rep.removed, rep.changed }) do
+      for _, x in ipairs(list) do
+        -- remembered for the rest of the run: an unexplained change of a
+        -- target stays unexplained when its own step comes
+        if not x.expected and run.targets[x.id] then run.unexpected[x.id] = x end
+      end
+    end
     if not rep.ok then
       run.needVerify = true
       self:logAction("DRIFT", string.format("verify before %s: +%d -%d ~%d not expected by the model",
@@ -832,7 +842,7 @@ end
 -- summarise, and check the result with a fresh invdata.
 function IC:runSteps(steps, ctx, rules, after, verified)
   local run = { count = 0, verifies = 0, skippedVerifies = 0, needVerify = false, acted = {},
-    events = {}, confirm = {}, targets = {}, startedAt = self.clock(), verifiedAt = verified and self.clock() or nil }
+    events = {}, confirm = {}, targets = {}, unexpected = {}, startedAt = self.clock(), verifiedAt = verified and self.clock() or nil }
   for _, s in ipairs(steps) do run.targets[s.target.id] = true end
   self.run = run
   self.stats.runs = self.stats.runs + 1

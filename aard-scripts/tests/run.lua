@@ -70,6 +70,12 @@ local files = {
   "test_ic_actions_glue",
   "test_ic_inveq",
   "test_ic_build",
+  -- Session C: new
+  "test_ic_verify",
+  "test_ic_replies",
+  "test_ic_unverified",
+  "test_ic_coexist",
+  "test_ic_eq",
 }
 for _, name in ipairs(files) do
   T.file(name)

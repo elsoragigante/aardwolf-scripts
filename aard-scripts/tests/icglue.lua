@@ -101,7 +101,11 @@ function M.fresh(name, opts)
       return (state.invmon == "on" and M.ON or M.OFF) .. "\n\n" .. M.PROMPT
     end
     if cmd == "eqdata" and not opts.eqdata then return "{eqdata}\n{/eqdata}\n" .. M.PROMPT end
-    local before = opts.rows and opts.rows() or nil
+    local before
+    if opts.rows then
+      before = {}
+      for i, r in ipairs(opts.rows()) do before[i] = r end
+    end
     local text = respond(cmd)
     if text and before and state.invmon == "on" and string.find(cmd, "^%l+ %d+$")
       and not string.find(cmd, "^invd") then

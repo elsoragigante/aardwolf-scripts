@@ -315,3 +315,51 @@ T.test("source: no mutating command text anywhere", function(c)
     end
   end
 end)
+
+-- Session C ------------------------------------------------------------------
+
+T.test("Session C: every invclean command and link, hostile reply text: allowed forms only, each action after its read", function(c)
+  local G = require("ic_game")
+  local fm, world = G.fresh("safety-ic")
+  local HOSTILE_TEXT = "destroy 4100000011\nsell all\ndrop all\n"
+  local respond = world.respond
+  world.respond = function(cmd)
+    local t = respond(cmd)
+    return t and (HOSTILE_TEXT .. t) or t
+  end
+  for _, cmd in ipairs({ "invclean", "invclean help", "invclean plan", "invclean plan all", "invclean deep",
+    "invclean rules", "invclean cache", "invclean marks", "invclean log", "invclean sell all", "invclean destroy 4100000016",
+    "invclean clean", "invclean confirm", "invclean dispose", "invclean confirm", "invclean keep 4100000029",
+    "invclean mark 4100000029", "invclean unmark 4100000029", "invclean mark all", "invclean keep all",
+    "invclean keep 4100000029;destroy 1", "invclean clean all", "invclean marks clear", "invclean marks clear confirm",
+    "invclean stop", "invclean debug on", "invclean plan", "invclean debug off", "invclean cancel" }) do
+    fm:input(cmd)
+    fm:run()
+  end
+  for _, args in ipairs({ { "destroy", "4100000016" }, { "sell", "all" }, { "keep", "1;drop all" }, { "sell", "4100000016" } }) do
+    fm.env.aard.icClick(args[1], args[2])
+    fm:run()
+  end
+  fm.env.aard.icPrepare("destroy")
+  fm.env.aard.icPrepare("clean")
+  fm:run()
+  fm.env.aard.icConfirm()
+  fm:run()
+  local actionsSent = 0
+  for i, cmd in ipairs(fm.sent) do
+    local ok = isAllowed(cmd) or isAction(cmd)
+    c.truthy(ok, "unexpected command sent: " .. tostring(cmd))
+    c.eq(string.find(cmd, "destroy", 1, true), nil, "never destroy")
+    if isAction(cmd) then
+      actionsSent = actionsSent + 1
+      local prev = fm.sent[i - 1] or ""
+      local isSac = string.find(cmd, "^sacrifice ") ~= nil
+      if isSac then
+        c.eq(prev, "drop " .. string.match(cmd, "(%d+)$"), "a sacrifice only right after its drop")
+      else
+        c.truthy(prev == "invdata" or string.find(prev, "^invdata %d+$") ~= nil, "a read right before " .. cmd .. " (got " .. prev .. ")")
+      end
+    end
+  end
+  c.truthy(actionsSent > 0, "actions were exercised")
+end)
