@@ -76,6 +76,8 @@ local files = {
   "test_ic_unverified",
   "test_ic_coexist",
   "test_ic_eq",
+  -- first real captures with invmon on (0.3.0 in Mudlet)
+  "test_ic_captures",
 }
 for _, name in ipairs(files) do
   T.file(name)

@@ -1,0 +1,28 @@
+=== 2026-12-08 20:20:25  {invmon} action 3 (no real capture yet)
+    {/invdata}
+    
+>>> [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > {invmon}3,4002745230,-1,-1
+    You drop an Aylorian Bow.
+    
+
+=== 2026-12-08 20:21:00  {invmon} action 3 (no real capture yet)
+    [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > 
+    You sell an Aylorian Bow to Master Weaponsmith Xena for 4 gold.
+>>> {invmon}3,4002746055,-1,-1
+    
+    [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > 
+
+=== 2026-12-08 20:21:20  {invmon} action 7 (no real capture yet)
+    You eat Master of Riddles.
+    You are now full.
+>>> {invmon}7,3935674519,-1,-1
+    
+    [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > 
+
+=== 2026-12-08 20:21:27  {invmon} action 7 (no real capture yet)
+    You are already fully healed.
+    You are already fully healed.
+>>> {invmon}7,3887164450,-1,-1
+    
+    [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > 
+

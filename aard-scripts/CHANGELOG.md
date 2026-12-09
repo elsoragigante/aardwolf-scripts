@@ -6,6 +6,9 @@ None of the versions below was published as a release: they were built from the 
 
 ## [Unreleased]
 
+### Added
+- Fixtures from the first Mudlet use of 0.3.0: `invmon_03_unverified_drop_sell_eat_quaff.txt` (real `{invmon}3` for a drop and a sale, `{invmon}7` for food and a potion, with their order) and `invclean_01_dispose_with_invmon_actions_log.txt` (the first invclean dispose: verify read, drop, sacrifice, `1 gold coin`, confirmed by `{invmon}3`); replay tests; docs/formats.md updated. No change to shipped behavior.
+
 ## [0.3.0] - 2026-12-08
 
 Session C: aard-invclean 0.5.0's features run on the shared inventory model. Not yet run in Mudlet.

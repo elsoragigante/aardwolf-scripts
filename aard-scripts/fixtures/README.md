@@ -60,6 +60,19 @@ Observed facts:
 - This character's item name really contains brackets: `[[a make-shift shield]]`.
 - `aard verify` right after: no drift. GMCP level 34 was read at install (generation 1, gear generation 1).
 
+## invmon_03_unverified_drop_sell_eat_quaff.txt
+
+aard-scripts 0.3.0's own `<profile>/aard-scripts-data/unverified-events.log`, copied unchanged (2026-12-08, Mudlet, invmon on): four samples, each the raw tag line (`>>>`) with the two lines before and after it, as the package wrote them (the `===` header lines are the package's, not the game's). No other player appears.
+
+- `drop` (an invclean dispose): `{invmon}3,<id>,-1,-1` arrives on the prompt's line BEFORE `You drop an Aylorian Bow.`; the line before it is the hidden `{/invdata}` of invclean's verify read.
+- `sell` (typed by hand): `{invmon}3` AFTER `You sell an Aylorian Bow to Master Weaponsmith Xena for 4 gold.`, on its own line.
+- eating `Master of Riddles` (food): `{invmon}7` after `You eat ...` and `You are now full.`
+- a healing potion (id 3887164450, an Academy Healing Potion in aard-invclean's fixture 04): `{invmon}7` after `You are already fully healed.` twice; the quaff line is outside the two-line window.
+
+## invclean_01_dispose_with_invmon_actions_log.txt
+
+The `actions.log` lines of the first built-in `invclean` run in Mudlet (0.3.0, same session), copied unchanged: `invclean mark <id>`, then `invclean dispose` and `[confirm]`: `SEND invdata` (the verify read), `SEND drop <id>`, the `RECV` reply lines (the prompt's line carrying `{invmon}3`, `You drop an Aylorian Bow.`), `SEND sacrifice <id>` sent at once, the reply `The Foundation gives you 1 gold coin for an Aylorian Bow.` ("coin", singular: first capture), `TIMING 1 step, 1 verify read, 0 without a read, 0.96 s` (the first real timing), RESULT, and the closing `SEND invdata`. The `RECV` lines are the game's text; the rest is the package's log format.
+
 ## Copied from the older packages
 
 Copied unchanged (same file names and numbering) so aard-scripts never reads another package's folder.
@@ -81,4 +94,4 @@ New fixtures (from Session C on) replace other players' names with `Player1`, `P
 
 ## Not yet captured
 
-invmon actions 3 (drop/sell/give), 7 (consume), 9/10 (vault), 11/12 (keyring). Their tests are synthetic; 0.3.0 collects samples in `aard-scripts-data/unverified-events.log` (docs/mudlet.md). Also not captured: a by-id sell/keep/drop with invmon on (the order of tag and message), and a full compare sweep from the debug console (planned `mudlet_02_compare_sweep.txt`).
+invmon actions 3 for give, 7 for pills/drinks/rotting, 9/10 (vault), 11/12 (keyring); their tests are synthetic. 0.3.0 collects samples in `aard-scripts-data/unverified-events.log` (docs/mudlet.md). Also not captured: a by-id keep with invmon on, and a full compare sweep from the debug console (planned `mudlet_02_compare_sweep.txt`).

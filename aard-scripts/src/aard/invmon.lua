@@ -44,7 +44,9 @@ M.ACTIONS = {
 }
 
 -- Seen in a real capture (the rest are documented but synthetic in tests).
-M.OBSERVED = { [1] = true, [2] = true, [5] = true, [6] = true }
+-- 3 and 7: fixtures/invmon_03 (drop, sell; eating, a potion). Not used by
+-- any code: unverified-events.log still samples 3 and 7 (give, pills, ...).
+M.OBSERVED = { [1] = true, [2] = true, [3] = true, [5] = true, [6] = true, [7] = true }
 
 local INVMON = "{invmon}"
 local INVITEM = "{invitem}"

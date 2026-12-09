@@ -52,11 +52,11 @@ One tag per event, on its own line in every capture.
 |---|---|---|---|
 | 1 | removed (was worn) | invmon_01: `{invmon}1,4000542723,-1,23` (wear-loc = the slot it left) | wearloc -1, top level |
 | 2 | worn | invmon_01: `{invmon}2,4000542723,-1,23` | wearloc = the tag's |
-| 3 | removed from inventory (given, dropped, sold) | synthetic | delete (with a container's contents) |
+| 3 | removed from inventory (given, dropped, sold) | invmon_03: drop and sell (give: not yet) | delete (with a container's contents) |
 | 4 | added to inventory | invmon_02 (loot) | see "Adding an item" |
 | 5 | taken out of a container | invmon_01: `{invmon}5,<item>,<bag>,-1` | top level; flags and dirty untouched |
 | 6 | put into a container | invmon_01: `{invmon}6,<item>,<bag>,-1` | into the bag; flags and dirty untouched |
-| 7 | consumed (quaffed, eaten, rotted) | synthetic | delete |
+| 7 | consumed (quaffed, eaten, rotted) | invmon_03: eating food, a healing potion (pills, drinks, rotting: not yet) | delete |
 | 8 | (not documented) | never | treated as unknown |
 | 9 | put into the vault | synthetic | removed, remembered in `model.vault` |
 | 10 | removed from the vault | synthetic | like 4 (restored from the vault copy while the row is awaited) |
@@ -65,7 +65,7 @@ One tag per event, on its own line in every capture.
 
 ### The order quirk
 
-The tag comes BEFORE its message for put, get and remove, but AFTER it for wear (invmon_01); for loot both `{invitem}` and `{invmon}4` come BEFORE `You get ... from the corpse` (invmon_02). Tags are therefore handled on their own and never tied to a message line.
+The tag comes BEFORE its message for put, get and remove, but AFTER it for wear (invmon_01); for loot both `{invitem}` and `{invmon}4` come BEFORE `You get ... from the corpse` (invmon_02). invmon_03 (0.3.0, from `unverified-events.log`): `drop <id>` prints `{invmon}3` BEFORE `You drop ...`, on the prompt's line (`[...] > {invmon}3,<id>,-1,-1`); `sell` prints it AFTER `You sell ... for N gold.`, on its own line, before the blank line and the prompt; eating prints `{invmon}7` after `You eat ...` / `You are now full.`; a healing potion prints it after its effect lines (`You are already fully healed.` twice; the quaff line itself was outside the sample's two lines). Tags are therefore handled on their own and never tied to a message line.
 
 ### `{invitem}<row>`
 
@@ -118,7 +118,7 @@ What changed with the model (0.3.0):
 
 - **Tags are never reply text.** `{invmon}...` and `{invitem}...` are cut out of every line before it is judged (they may share a line with the prompt or the message); a line that is only tags is skipped.
 - **Unrelated lines are skipped, by exact shape** (`ic_messages.UNRELATED`, from fixtures/invmon_02): `<mob> is DEAD!!`, `You receive N experience points.`, `You receive N bonus experience points ...`, `You have N daily blessing bonus experience kills remaining.`, `You get N gold coins from ...`, `You get <item> from <...corpse...>.`, and a sacrifice-shaped line (`... gives you N gold coins for X.` / `... is not impressed with X.`) when X is not the item's name. They go to actions.log as `IGNORED`. Any other line is still an anomaly (strict, as before).
-- **invmon confirms** (with invmon on), checked before the next action and at the end of the run: a sale or a drop must produce `{invmon}3,<id>,...` for that id; a keep an `{invitem}` row of that id with K; a refusal no `{invmon}3`. A missing or wrong event is written to drift.log (with the last events) and actions.log (`CONFIRM`), and the next action is verified first; it never stops a run whose reply text was clear. **Unconfirmed:** whether sell/drop really print `{invmon}3`, and in which order relative to the message (the tests put the tag before, after, and on the prompt's line).
+- **invmon confirms** (with invmon on), checked before the next action and at the end of the run: a sale or a drop must produce `{invmon}3,<id>,...` for that id; a keep an `{invitem}` row of that id with K; a refusal no `{invmon}3`. A missing or wrong event is written to drift.log (with the last events) and actions.log (`CONFIRM`), and the next action is verified first; it never stops a run whose reply text was clear. **Seen (invmon_03, invclean_01):** a drop prints `{invmon}3` before its message on the prompt's line, a sale after its message; the first real invclean dispose was confirmed this way. Still unseen: a by-id `keep` with invmon on (its `{invitem}`), a refused sale with invmon on.
 - **The verify read** before each action is a plain `invdata` (or `invdata <bag id>`), parsed like any other (above). Its closing bare prompt is hidden when the action follows (0.3.0); so is the one after the [wear] link's re-read.
 
 ### `unverified-events.log` (not a game format)
@@ -134,7 +134,11 @@ What changed with the model (0.3.0):
     <the line after that>
 ```
 
-Paste it back so these actions can move to "Seen" in the table above.
+Paste it back so these actions can move to "Seen" in the table above. The first one is `fixtures/invmon_03_unverified_drop_sell_eat_quaff.txt` (actions 3 and 7).
+
+### A rewarded sacrifice of 1 gold
+
+`The Foundation gives you 1 gold coin for an Aylorian Bow.` (`fixtures/invclean_01_dispose_with_invmon_actions_log.txt`): "coin", singular, for 1 gold. aard-invclean had only assumed it (its parser accepts `coins?`); now seen.
 
 ## eqcheck's reads (Session B)
 
@@ -157,8 +161,8 @@ So `wear <id> <slot>` on an occupied slot removes what is there first (the remov
 
 ## Still unconfirmed
 
-- invmon actions 3, 7, 9, 10, 11, 12 (and whether selling/giving/dropping all use 3); `unverified-events.log` collects samples (above).
-- Whether a by-id sell/drop/sacrifice/keep prints its tag before or after the message, or on the prompt's line (all three are handled).
+- invmon actions 9, 10, 11, 12; action 3 for give, action 7 for pills, drinks and rotting (drop, sell, eat and a potion: invmon_03); `unverified-events.log` collects samples (above).
+- The tag order for a by-id `keep` with invmon on (drop and sell: invmon_03).
 - The reply to a refused `sell <id>` and to selling outside a shop (aard-invclean's "Still ASSUMED").
 - Whether buying from a shop prints the same `{invitem}` + `{invmon}4` pair as looting.
 - Whether `{invitem}` ever appears for other changes (enchanting, timers, flags changing on their own).

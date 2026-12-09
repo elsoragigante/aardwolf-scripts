@@ -1,0 +1,19 @@
+[2026-12-08 20:20:08] FLOW mark 4002745230
+[2026-12-08 20:20:08] MARK mark 4002745230 an Aylorian Bow
+[2026-12-08 20:20:24] FLOW batch dispose (1)
+[2026-12-08 20:20:24] BEGIN 1 step
+[2026-12-08 20:20:24] SEND invdata
+[2026-12-08 20:20:24] SEND drop 4002745230
+[2026-12-08 20:20:24] RECV 
+[2026-12-08 20:20:25] RECV [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > {invmon}3,4002745230,-1,-1
+[2026-12-08 20:20:25] RECV You drop an Aylorian Bow.
+[2026-12-08 20:20:25] SEND sacrifice 4002745230
+[2026-12-08 20:20:25] RECV 
+[2026-12-08 20:20:25] RECV [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > The Foundation gives you 1 gold coin for an Aylorian Bow.
+[2026-12-08 20:20:25] RECV 
+[2026-12-08 20:20:25] RECV [1003/1003hp 715/715mn 1065/1065mv 0qt 873tnl] > 
+[2026-12-08 20:20:25] END ok
+[2026-12-08 20:20:25] TIMING 1 step, 1 verify read, 0 without a read, 0.96 s
+[2026-12-08 20:20:25] RESULT Dropped and sacrificed (1 gold):
+[2026-12-08 20:20:25] RESULT   an Aylorian Bow (id 4002745230): sacrificed for 1 gold
+[2026-12-08 20:20:25] SEND invdata
